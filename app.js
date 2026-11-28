@@ -1460,7 +1460,7 @@ function renderTraffic() {
     el.innerHTML = `<div class="tr-row" data-open="traffic" role="button" tabindex="0">` +
       `<div class="tr-l"><b>Traffic</b><small>${esc(today.uniques ?? 0)} visitors today · ${esc(yest.uniques ?? 0)} yesterday${T.live_now ? ` · <i class="tr-live">● ${esc(T.live_now)} live</i>` : ""}</small>` +
       (down.length ? `<small class="tr-down">⚠ down: ${down.map(trSiteName).map(esc).join(", ")}</small>` : "") + `</div>` +
-      `<div class="tr-g">${trSpark(T.days, 120, 34)}<small>7 days${age != null && age > 15 ? ` · ${age} min old` : ""}</small></div></div>` + ivHtml(t);
+      `<div class="tr-g">${trSpark(T.days, 120, 34)}<small>7 days${age != null && age > 15 ? ` · ${age} min old` : ""}</small></div></div>` + ivHtml(t) + miHtml(t);
   } catch (e) { el.innerHTML = `<p class="dc-note">Traffic hit a snag: ${esc(e.message || e)}</p>`; }
 }
 // v44 USEMART ITEM VIEWS (Scott 11/24: "also want a count at top scott hub usemart item views"): views of UseMart item pages, from the same
@@ -1470,6 +1470,20 @@ function ivHtml(t) {
   const n = v => Number(v || 0).toLocaleString("en-US");
   return `<div class="iv-row" data-open="traffic" role="button" tabindex="0"><span class="iv-ic">🛒</span><div class="iv-l"><b>${n(iv.today)}</b><small>UseMart item views today</small></div>` +
     `<div class="iv-r"><span><b>${n(iv.yesterday)}</b><small>yesterday</small></span><span><b>${n(iv.days7)}</b><small>7 days</small></span><span><b>${n(iv.all_time)}</b><small>all time</small></span></div></div>`;
+}
+// v49 MY ITEMS ON EVERY SITE (Scott 11/28 to the UseMart session: "also total items on all site will need to be on scott hub"): the same
+// public counts feed's my_items (UseMart build 28f): his items live on UseMart, on each other selling site, and sold today / 7 days.
+// Missing (a server before 28f) or null (the server couldn't count) = no row - never a made-up 0.
+const MI_SITE = { fb_marketplace: "FB Marketplace", fb_groups: "FB Groups", craigslist: "Craigslist", ebay: "eBay", offerup: "OfferUp", nextdoor: "Nextdoor",
+  mercari: "Mercari", poshmark: "Poshmark", vinted: "Vinted", etsy: "Etsy", shopify: "Shopify", pinterest: "Pinterest" };
+const miData = t => { const m = t && t.my_items; return m && typeof m === "object" && Number.isFinite(Number(m.usemart)) ? m : null; };
+const miSites = m => arr(m.sites).filter(x => x && Number(x.items) > 0).map(x => ({ name: String(x.name || MI_SITE[x.site] || x.site || "Other"), items: Number(x.items) || 0 }))
+  .sort((a, b) => b.items - a.items);
+function miHtml(t) {
+  const m = miData(t); if (!m) return "";
+  const n = v => Number(v || 0).toLocaleString("en-US"), S = miSites(m), other = Number(m.on_other_sites) || S.reduce((a, x) => a + x.items, 0);
+  return `<div class="iv-row mi-row" data-open="traffic" role="button" tabindex="0"><span class="iv-ic">📦</span><div class="iv-l"><b>${n(m.usemart)}</b><small>my items live on UseMart</small></div>` +
+    `<div class="iv-r"><span><b>${n(other)}</b><small>on ${S.length} other site${S.length === 1 ? "" : "s"}</small></span><span><b>${n(m.sold_today)}</b><small>sold today</small></span><span><b>${n(m.sold_7d)}</b><small>sold 7 days</small></span></div></div>`;
 }
 function trafficSheet() {
   const t = trData(); if (!t) return `<p class="note">No traffic numbers yet - UseMart's traffic monitor (build 21g) isn't answering.</p>`;
@@ -1481,6 +1495,14 @@ function trafficSheet() {
   const iv = t.item_views; if (iv && typeof iv === "object") {
     h += sec("🛒 UseMart item views");
     h += row("Today", String(iv.today ?? 0), "yesterday " + (iv.yesterday ?? 0), "pos") + row("Last 7 days", String(iv.days7 ?? 0)) + row("All time", String(iv.all_time ?? 0), "every item page ever opened, the seller's own looks not counted");
+  }
+  const mi = miData(t); if (mi) {   // v49
+    const S = miSites(mi);
+    h += sec("📦 My items on every site");
+    h += row("Live on UseMart", Number(mi.usemart || 0).toLocaleString("en-US"), "your own items, live now", "pos");
+    h += S.map(x => row(x.name, x.items.toLocaleString("en-US"))).join("") || `<p class="note">Not posted on any other site yet.</p>`;
+    h += row("On other sites, all together", Number(mi.on_other_sites || 0).toLocaleString("en-US"), "an item on 3 sites counts 3 times")
+      + row("Sold", String(mi.sold_today ?? 0) + " today", (mi.sold_7d ?? 0) + " in the last 7 days");
   }
   h += sec("Each site");
   h += arr(t.sites).map(s => {
@@ -1643,7 +1665,7 @@ function render() {
 // ── v21 UPDATE READY ──
 // The worker fetches new files when the app is OPENED, but a phone resumes an app left open on its old code. version.json says
 // what's published; a mismatch shows the button at the top of the front screen, in both looks.
-const VERSION = "47";   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
+const VERSION = "49";   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
 async function checkUpdate() {
   try {
     const r = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
