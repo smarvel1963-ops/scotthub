@@ -865,6 +865,55 @@ function shAppList() {
     `<div class="row shapp" data-open="app:${esc(a.id)}" role="button" tabindex="0"><img src="${esc(a.icon)}" alt="" loading="lazy"><div class="l"><b>${esc(a.name)}</b><small>${esc(a.line)}</small></div><div class="r">${esc(shPrice(a))} ›</div></div>`).join("")
     + `<div data-appsend=""></div>`;   // v45 11/24 last row: send any app to anyone - its Whop page (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")
 }
+// v50 HOW THE APPS ARE DOING (Scott 12/13, with his "App Intelligence Center": "i also would like scott hub to continue to evolve like the
+// following"). Four questions on top - broken, growing, money, coming back - then a line per app; a line opens that app's own page.
+// Numbers: UseMart's public counts (trData) and the days the relay saved (parts.report, relay v13). What nobody counts yet says so and says what
+// it takes - never a made-up 0. Plan: C:/MarvelApps/docs/SCOTT_HUB_APP_REPORT_PLAN_2026-12-13.md
+const RP_APPS = [["usemart.net", "🛒"], ["dayhub", "🌅"], ["moneyhub", "💵"], ["autohub", "🚗"], ["homehub", "🏠"], ["triphub", "🧳"], ["cruisehub", "🚢"], ["familyhub", "👪"], ["pethub", "🐾"],
+  ["cookinghub", "🍳"], ["collectionhub", "🏆"], ["photohub", "📷"], ["jobhub", "💼"], ["healthhub", "❤️"], ["marvelmagic", "🎬"], ["hubuniverse", "🪐"], ["cmmgsports.com", "🎯"], ["sitesbymarvel.com", "🌐"]];
+const rpDays = () => arr(obj(obj(DATA).report).days).filter(x => x && isYmd(x.d));
+const rpBack = (day, n) => new Date(Date.parse(day + "T12:00:00Z") - n * 86400000).toISOString().slice(0, 10);
+function rpSum(days, to, n, f) {      // null unless every day is there: a missing day never looks like a drop
+  let t = 0; for (let i = 0; i < n; i++) { const x = days.find(y => y.d === rpBack(to, i)), v = x ? f(x) : null; if (v == null) return null; t += Number(v) || 0; } return t;
+}
+const rpPl = (n, w) => Number(n).toLocaleString("en-US") + " " + w + (Number(n) === 1 ? "" : "s"), rpAll = o => Object.values(obj(o)).reduce((a, b) => a + (Number(b) || 0), 0);
+function rpView() {
+  const t = trData(), D = rpDays(), sites = arr(obj(t).sites), at = k => sites.find(s => s && s.site === k) || null, to = isYmd(obj(t).day) ? rpBack(t.day, 1) : D.length ? D[D.length - 1].d : "";
+  const opened = x => x.v ? rpAll(x.v) : null, stale = !t || !t.got_at || Date.now() - Date.parse(t.got_at) > 3600000;
+  return { t, D, at, to, stale, week: to ? rpSum(D, to, 7, opened) : null, before: to ? rpSum(D, rpBack(to, 7), 7, opened) : null, down: sites.filter(s => s && s.up === false) };
+}
+const rpQ = (icon, q, a, tone, open) => `<div class="rp-q ${tone || ""}"${open ? ` data-open="${open}" role="button" tabindex="0"` : ""}><i>${icon}</i><div><b>${esc(q)}</b><p>${esc(a)}</p></div></div>`;
+function rpSheet() {
+  const V = rpView(), T = obj(obj(V.t).totals), mi = V.t ? miData(V.t) : null, w = obj(obj(DATA).watch), R = obj(obj(DATA).report);
+  const bad = V.down.map(s => trSiteName(s.site)).concat(w.state === "down" ? ["The CMMG server"] : []);
+  let h = V.stale ? `<p class="note">${V.t && V.t.got_at ? "These counts are from " + esc(new Date(V.t.got_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })) + ". The counter isn't answering right now." : "The visitor counter isn't answering yet. Try again in a few minutes."}</p>` : "";
+  h += `<div class="rp-qs">` +
+    rpQ(bad.length ? "🔴" : V.t ? "🟢" : "⚪", "Is anything broken?", bad.length ? bad.join(", ") + (bad.length === 1 ? " isn't answering." : " aren't answering.") : V.t ? "No. Every page answers." : "Can't tell yet.", bad.length ? "bad" : V.t ? "good" : "", "traffic") +
+    rpQ("📈", "Are we growing?", (V.t ? rpPl(obj(T.yesterday).uniques || 0, "visitor") + " yesterday, " + (obj(T.today).uniques || 0) + " so far today. " : "") +
+      (V.week == null ? "The week-to-week answer needs a full week of counts first." : V.before == null ? rpPl(V.week, "page") + " opened in 7 days. Next to the week before: once there are two full weeks."
+        : rpPl(V.week, "page") + " opened in 7 days, " + (V.week === V.before ? "the same as" : Math.abs(V.week - V.before) + (V.week > V.before ? " more than" : " fewer than")) + " the week before."), "", "traffic") +
+    rpQ("💰", "Are we making money?", (mi ? "UseMart: " + rpPl(mi.sold_7d || 0, "item") + " sold in 7 days. " : "") + "App sales aren't connected yet.", "", "money") +
+    rpQ("🔁", "Are people coming back?", "Not counted yet.") + `</div>`;
+  h += sec("Each app · visitors to its web page");
+  h += RP_APPS.map(([k, ic]) => { const s = V.at(k), y = s && obj(s.yesterday).uniques, d = s && obj(s.today).uniques;
+    return `<div class="row rp-app" data-open="rep:${esc(k)}" role="button" tabindex="0"><i>${ic}</i><div class="l"><b>${esc(trSiteName(k))}</b><small>${s ? esc((d || 0) + " today · " + (y || 0) + " yesterday") : "visitors aren't counted here yet"}</small></div>` +
+      `<div class="r ${s && s.up === false ? "neg" : ""}">${s ? trSpark(s.days, 70, 22) : ""}<small>${s ? (s.up === false ? "DOWN" : s.up === true ? "up" : "not checked") : ""} ›</small></div></div>`; }).join("");
+  h += sec("The morning email") + `<p class="note">${R.days ? (R.mailed_at ? "Last one sent " + esc(new Date(R.mailed_at).toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit" })) + ". " : "The first one comes the next morning. ") + "It comes every day at 7 AM, even with your PC off." : "Not switched on yet."}${R.note ? " " + esc(R.note) : ""}</p>`;
+  return h + `<p class="note">A visitor is someone who opened the web page, you included. People inside an installed app aren't counted.</p>`;
+}
+const RP_PLAY = new Set(["dayhub", "moneyhub", "autohub", "homehub", "triphub", "cruisehub", "familyhub", "pethub", "cookinghub", "collectionhub", "photohub"]);      // the ones in Google Play
+function rpPage(k) {
+  const V = rpView(), s = V.at(k), wk = V.to ? rpSum(V.D, V.to, 7, x => x.v && x.v[k] != null ? x.v[k] : null) : null, bf = V.to ? rpSum(V.D, rpBack(V.to, 7), 7, x => x.v && x.v[k] != null ? x.v[k] : null) : null;
+  let h = `<button class="shback" data-open="report">‹ All apps</button>` + sec("Counted now");
+  if (s) h += row("Its web page", s.up === false ? "DOWN" : s.up === true ? "up" : "not checked", "checked every 5 minutes", s.up === false ? "neg" : "pos") + row("Visitors today", String(obj(s.today).uniques || 0), "yesterday " + (obj(s.yesterday).uniques || 0)) +
+    row("Pages opened, 7 days", wk == null ? "needs a full week" : String(wk), bf == null ? "" : "the week before " + bf) + `<div class="tr-big">${trSpark(s.days, 300, 70)}</div>`;
+  else h += `<p class="note">Nothing yet. Its page isn't hooked up to our visitor counter.</p>`;
+  if (k === "usemart.net" && V.t) { const iv = obj(V.t.item_views), mi = miData(V.t); h += row("Item pages looked at, 7 days", String(iv.days7 ?? 0), "yesterday " + (iv.yesterday ?? 0)) + (mi ? row("Your items live", String(mi.usemart || 0)) + row("Sold, 7 days", String(mi.sold_7d || 0)) : ""); }
+  h += sec("Not counted yet");
+  if (RP_PLAY.has(k)) h += row("Installs, ratings, crashes", "next", "comes from Google Play once it's connected");
+  h += row("Sales and cost", "later", "needs the Marvel Corp sales key") + row("What people use inside it", "your call", "our apps promise no counting, so that promise would have to change first");
+  return h;
+}
 function shAppPage(a) {
   return `<button class="shback" data-open="apps">‹ All apps</button>
     <div class="shhero"><img src="${esc(a.icon)}" alt=""><div><b>${esc(a.name)}</b><small>${esc(a.line)}</small></div></div>
@@ -1045,6 +1094,7 @@ const SHEETS = {
     return h;
   }],
   apps: ["📱 Marvel Corp Apps", shAppList, true],      // v33 (true = needs no Desktop data)
+  report: ["📊 How the apps are doing", rpSheet, true],      // v50
   ebay: ["🏷️ eBay", ebaySheet, true],                  // v37
   checks: ["✅ Daily checks", dcSheet],                // v38 (needs Desktop data)
   sites: ["🌐 Sites & services", stSheet],             // v42 (needs Desktop data)
@@ -1415,12 +1465,13 @@ function openSheet(key) {
     return;
   }
   const app = /^app:/.test(key) ? shApp(key.slice(4)) : null;      // v33 one Marvel Corp app
-  const s = app ? [app.name, () => shAppPage(app), true] : SHEETS[key];
+  const rep = /^rep:/.test(key) && RP_APPS.some(x => x[0] === key.slice(4)) ? key.slice(4) : "";      // v50 one app's report
+  const s = app ? [app.name, () => shAppPage(app), true] : rep ? [trSiteName(rep), () => rpPage(rep), true] : SHEETS[key];
   if (!s) return;
   $("#sheetTitle").textContent = s[0];
   $("#sheetBody").innerHTML = DATA || s[2] ? s[1]() : `<p class="note">No data yet.</p>`;
   $("#sheet").classList.remove("hidden");
-  if (app || key === "apps") { if (app) shDrawQr(app); const sc = $("#sheetBody").closest(".sheet-body"); if (sc) sc.scrollTop = 0; }   // a new page starts at its top
+  if (app || rep || key === "apps" || key === "report") { if (app) shDrawQr(app); const sc = $("#sheetBody").closest(".sheet-body"); if (sc) sc.scrollTop = 0; }   // a new page starts at its top
 }
 
 // v41 TRAFFIC (Scott 11/21: "can we build i traffic monitoer ... for scott hub" -> "like that lil graph to be at top" + "by place").
@@ -1438,7 +1489,7 @@ async function loadTraffic() {
     store.set(K_TRAFFIC, JSON.stringify({ ...j, got_at: new Date().toISOString() }));
     renderTraffic();
     renderGraphs();   // v42: the visitors-by-site card
-    const s = $("#sheet"); if (s && s.dataset.key === "traffic" && !s.classList.contains("hidden")) openSheet("traffic");
+    const s = $("#sheet"); if (s && (s.dataset.key === "traffic" || s.dataset.key === "report") && !s.classList.contains("hidden")) openSheet(s.dataset.key);
   } catch { /* offline - keep the last copy */ }
 }
 // a little line graph of a 7-day series (views); fixed size, scales to its own max
@@ -1665,7 +1716,7 @@ function render() {
 // ── v21 UPDATE READY ──
 // The worker fetches new files when the app is OPENED, but a phone resumes an app left open on its old code. version.json says
 // what's published; a mismatch shows the button at the top of the front screen, in both looks.
-const VERSION = "49";   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
+const VERSION = "50";   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
 async function checkUpdate() {
   try {
     const r = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
@@ -1990,6 +2041,8 @@ function tileList() {
   const hl = m.hot_list || {}, first = arr(hl.top)[0];
   add("todo", "✅", "To-do", String(hl.open_total ?? "-"), "open", "", "", first ? String(first.title).replace(/^[^A-Za-z0-9]+/u, "").replace(/\s*\(you.*$/i, "") : "");
   add("apps", "📱", "Apps", String(SH_APPS.length), "phone apps", "", "", "tap one: QR code + the pitch to show someone");      // v33
+  { const V = rpView(), y = obj(obj(obj(V.t).totals).yesterday).uniques;      // v50
+    add("report", "📊", "App report", V.t ? String(y ?? 0) : "-", V.t ? (y === 1 ? "visitor yesterday" : "visitors yesterday") : "", V.down.length ? V.down.length + " DOWN" : "", V.down.length ? "neg" : "", "growing · money · coming back · broken"); }
   add("ebay", "🏷️", "eBay", EBAY.feedback.toLocaleString(), "feedback", "STORE LIVE", "pos", EBAY.store + " · " + EBAY.price.split(",")[0]);      // v37
   add("hublooks", "✨", "New looks", HUB_LOOKS.filter(h => store.get(h[0] + ".look") === "tiles").length + " of " + HUB_LOOKS.length, "on", "", "", "in my other Hubs");
   { const P = obj(mh().projects), H = obj(P.headline); if (arr(P.groups).length) add("projects", "🚀", "Projects", H.value || "Open", H.unit || "", "", "", H.sub || "Instagram · app testing · apps"); }   // v28
