@@ -74,6 +74,10 @@
  * v12 (Scott 12/13: "all my calanders should be murched to onw big one" / "Yes, make it one"): birthdays are also read from My Hubs, the
  * calendar Day Hub keeps in his Google account, so his main calendar doesn't need a second set. Found by the line the Hubs put in its
  * description, never by its name. birthdays_from.hubs says if it was there. A birthday on both counts once.
+ *
+ * v13 (Scott 12/13: "i also would like scott hub to continue to evolve like the following"): THE MORNING REPORT. See reportTick: the same
+ * 10-minute check saves each finished day's visitor counts and, once between 7 AM and noon CT, emails him one report over every app.
+ * "get" -> parts.report = {days:[{d, u, v, iv, live, sold7}], mailed_at, note}. Totals only.
  * Tasks (POST, body JSON):
  *   {task:"put",    key, part:"masterhub"|"desktop", data:{...}}             PC
  *   {task:"put",    key:<server key>, part:"server", data:{...}}             server (v4)
@@ -163,6 +167,7 @@ function doPost(e) {
         return { id: d.id, answer: d.answer, sig: d.sig, tapped_at: d.tapped_at, relay_at: d.relay_at };
       });
       parts.watch = watchInfo(P);              // v10
+      try { parts.report = reportPart(P); } catch (err) { parts.report = null; }     // v13
       return out({ ok: true, now: new Date().toISOString(), parts: parts, calendar: calendar(), decisions: taps });
     }
     return out({ error: "unknown task" });
@@ -199,6 +204,8 @@ function checkServer() {
   let um = null;
   try { um = checkUseMart(P); }            // v11 - its own try: a UseMart problem never stops the server watch below
   catch (err) { P.setProperty("um_note", "the watch itself failed: " + cutChars(String(err && err.message || err), 200)); }
+  try { reportTick(P, new Date()); P.deleteProperty("rp_note"); }           // v13 - its own try: a report problem never stops the server watch below
+  catch (err) { P.setProperty("rp_note", "the report itself failed: " + cutChars(String(err && err.message || err), 200)); }
   const st = serverState(P), was = P.getProperty("watch_state") || "up", strikes = Number(P.getProperty("watch_strikes") || 0);
   P.setProperty("watch_checked_at", new Date().toISOString());
   if (st.down) {
@@ -296,6 +303,108 @@ function installServerWatch() {
   removeServerWatch();
   ScriptApp.newTrigger("checkServer").timeBased().everyMinutes(10).create();
   return checkServer();
+}
+// ---------------------------------------------------------------- v13 THE MORNING REPORT (Scott 12/13: "i also would like scott hub to continue to
+// evolve like the following" - one daily report over every app: growing, making money, people coming back, anything broken).
+// Runs inside the 10-minute check that is already on, so it needs no new trigger and no new permission, and it works with the PC off.
+// Once a day it saves YESTERDAY's finished counts (from UseMart's public, totals-only /api/traffic), and once between 7 AM and noon CT it
+// emails him. No names, no customer data. What isn't counted yet says so - never a made-up 0. Plan: C:\MarvelApps\docs\SCOTT_HUB_APP_REPORT_PLAN_2026-12-13.md
+const RP_KEEP = 70, RP_SHOW = 35, RP_HOUR = 7, RP_NOON = 12;
+const RP_NAMES = { "usemart.net": "UseMart", "cmmgsports.com": "CMMG Sports Edge", "sitesbymarvel.com": "Sites by Marvel", hubs: "All-apps page", dayhub: "Day Hub", moneyhub: "Money Hub",
+  autohub: "Auto Hub", homehub: "Home Hub", triphub: "Trip Hub", cruisehub: "Cruise Hub", familyhub: "Family Hub", pethub: "Pet Hub", cookinghub: "Cooking Hub", jobhub: "Job Hub",
+  healthhub: "Health Hub", collectionhub: "Collection Hub", photohub: "Photo Hub", marvelmagic: "Marvel Magic", hubuniverse: "Hub Universe" };
+const RP_NOT_YET = "Google Play installs, ratings and crashes; app sales; how many people come back";
+const rpNum = function (v) { return Math.max(0, Math.round(Number(v) || 0)); };
+function rpBack(day, n) { return new Date(Date.parse(day + "T12:00:00Z") - n * 86400000).toISOString().slice(0, 10); }
+function rpDays(P) {               // every saved day, oldest first: {d, u:{site: visitors}, v:{site: pages opened}, iv, live, sold7}
+  const all = P.getProperties(), L = [];
+  for (const k in all) if (/^rp_\d{4}-\d\d-\d\d$/.test(k)) { try { const x = JSON.parse(all[k]); x.d = k.slice(3); L.push(x); } catch (e) { /* a broken day is left out */ } }
+  return L.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+}
+function rpFetch(today) {          // the live counts, or null when they can't be trusted (no answer, switched off, or the server is on another day)
+  try {
+    const r = UrlFetchApp.fetch(UM_DB_URL, { muteHttpExceptions: true, followRedirects: true });
+    if (r.getResponseCode() !== 200) return null;
+    const j = JSON.parse(r.getContentText());
+    return j && j.on === true && j.counting !== false && j.day === today && Array.isArray(j.sites) ? j : null;
+  } catch (e) { return null; }
+}
+function rpSave(P, j, today) {     // yesterday as it finished; the first time, the 5 days before it too (pages opened only - that is all the feed keeps)
+  const yest = rpBack(today, 1), rec = { u: {}, v: {} };
+  j.sites.forEach(function (s) { if (RP_NAMES[s.site] && s.yesterday) { rec.u[s.site] = rpNum(s.yesterday.uniques); rec.v[s.site] = rpNum(s.yesterday.views); } });
+  if (j.item_views) rec.iv = rpNum(j.item_views.yesterday);
+  if (j.my_items) { rec.live = rpNum(j.my_items.usemart); rec.sold7 = rpNum(j.my_items.sold_7d); }
+  P.setProperty("rp_" + yest, JSON.stringify(rec));
+  for (let i = 2; i <= 6; i++) {
+    const d = rpBack(today, i); if (P.getProperty("rp_" + d)) continue;
+    const v = {}; let any = false;
+    j.sites.forEach(function (s) { const x = (s.days || []).filter(function (y) { return y.day === d; })[0]; if (x && RP_NAMES[s.site]) { v[s.site] = rpNum(x.views); any = true; } });
+    if (any) P.setProperty("rp_" + d, JSON.stringify({ v: v }));
+  }
+  const cut = rpBack(today, RP_KEEP), all = P.getProperties();
+  for (const k in all) if (/^rp_\d{4}-/.test(k) && k.slice(3) < cut) P.deleteProperty(k);
+  P.setProperty("rp_saved", yest);
+}
+function rpSum(days, to, n, f) {   // n days ending on "to"; null unless every one of them is there (a missing day never looks like a drop)
+  let t = 0;
+  for (let i = 0; i < n; i++) { const d = rpBack(to, i), x = days.filter(function (y) { return y.d === d; })[0], v = x ? f(x) : null; if (v == null) return null; t += v; }
+  return t;
+}
+const rpAll = function (o) { let t = 0; for (const k in o) t += o[k]; return t; };
+function rpFigures(P, today) {     // the same numbers for the email and the phone
+  const days = rpDays(P), yest = rpBack(today, 1), y = days.filter(function (x) { return x.d === yest; })[0] || null;
+  const opened = function (x) { return x.v ? rpAll(x.v) : null; };
+  return { days: days, yest: yest, y: y, visitors: y && y.u ? rpAll(y.u) : null, week: rpSum(days, yest, 7, opened), before: rpSum(days, rpBack(yest, 7), 7, opened) };
+}
+function rpBroken(P, j) {
+  const L = [];
+  if (P.getProperty("watch_state") === "down") L.push("The CMMG server looks down: " + (P.getProperty("watch_why") || ""));
+  if (P.getProperty("um_state") === "down") L.push("usemart.net is down: " + (P.getProperty("um_why") || ""));
+  if (j) j.sites.forEach(function (s) { if (s.up === false && RP_NAMES[s.site] && !(s.site === "usemart.net" && L.length)) L.push(RP_NAMES[s.site] + "'s page isn't answering"); });
+  return L;
+}
+const rpPl = function (n, w) { return n + " " + w + (n === 1 ? "" : "s"); };
+function rpLetter(P, j, today) {
+  const F = rpFigures(P, today), bad = rpBroken(P, j), y = F.y, day = Utilities.formatDate(new Date(F.yest + "T18:00:00Z"), "America/Chicago", "EEEE, MMMM d");
+  const grow = F.week == null ? "It needs a full week of counts first." : F.before == null ? rpPl(F.week, "page") + " opened in 7 days. Next to the week before: ready once there are two full weeks."
+    : rpPl(F.week, "page") + " opened in 7 days, " + (F.week === F.before ? "the same as" : Math.abs(F.week - F.before) + (F.week > F.before ? " more than" : " fewer than")) + " the week before (" + F.before + ").";
+  const Q = [
+    ["Is anything broken?", bad.length ? bad.join("\n") : j ? "No. Every site and app page answers, and so does the server." : "The server is fine. The app pages couldn't be checked this morning: UseMart's counter didn't answer."],
+    ["Are we growing?", (F.visitors != null ? rpPl(F.visitors, "visitor") + " yesterday on all our web pages. " : "Yesterday's visitors couldn't be read. ") + grow],
+    ["Are we making money?", (y && y.sold7 != null ? "UseMart: " + rpPl(y.sold7, "item") + " sold in 7 days, " + y.live + " of your own items live. " : "") + "App sales aren't connected yet."],
+    ["Are people coming back?", "Not counted yet."]];
+  const apps = y && y.u ? Object.keys(RP_NAMES).filter(function (k) { return y.u[k] != null; }).map(function (k) { return [RP_NAMES[k], y.u[k], rpSum(F.days, F.yest, 7, function (x) { return x.v && x.v[k] != null ? x.v[k] : null; })]; })
+    .sort(function (a, b) { return b[1] - a[1] || (b[2] || 0) - (a[2] || 0); }) : [];
+  const busy = apps.filter(function (a) { return a[1] || a[2]; }), quiet = apps.filter(function (a) { return !a[1] && !a[2]; }).map(function (a) { return a[0]; });
+  const foot = "A visitor is someone who opened the web page, you included. People inside an installed app aren't counted. Not counted yet: " + RP_NOT_YET + ".";
+  const subject = (bad.length ? "⚠️ Marvel Corp: " + rpPl(bad.length, "thing") + " to look at" : "☀️ Marvel Corp: all running") + (F.visitors != null ? " · " + rpPl(F.visitors, "visitor") + " yesterday" : "");
+  const text = "Marvel Corp, " + day + "\n\n" + Q.map(function (q) { return q[0] + "\n" + q[1]; }).join("\n\n") +
+    (busy.length ? "\n\nVisitors yesterday, then pages opened in 7 days\n" + busy.map(function (a) { return a[0] + ": " + a[1] + (a[2] != null ? ", " + a[2] : ""); }).join("\n") : "") +
+    (quiet.length ? "\n\nNobody this week: " + quiet.join(", ") + "." : "") + (y && y.iv != null ? "\n\nUseMart item pages looked at yesterday: " + y.iv : "") + "\n\n" + foot + "\n\nSent by Scott Hub.";
+  const e = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>"); };
+  const html = '<div style="font:16px/1.5 Arial,sans-serif;color:#12233b;max-width:560px"><h2 style="margin:0 0 2px">Marvel Corp</h2><div style="color:#5b6b80;margin-bottom:14px">' + e(day) + "</div>" +
+    Q.map(function (q, i) { return '<div style="border-left:4px solid ' + (i === 0 && bad.length ? "#d93025" : i === 0 ? "#1e8e3e" : "#c9d3e0") + ';padding:2px 0 2px 12px;margin:0 0 12px"><b>' + e(q[0]) + "</b><br>" + e(q[1]) + "</div>"; }).join("") +
+    (busy.length ? '<table cellpadding="6" style="border-collapse:collapse;width:100%;font-size:15px"><tr style="text-align:right;color:#5b6b80"><td></td><td>Visitors yesterday</td><td>Pages opened, 7 days</td></tr>' +
+      busy.map(function (a) { return '<tr style="border-top:1px solid #e3e8ef;text-align:right"><td style="text-align:left">' + e(a[0]) + "</td><td><b>" + a[1] + "</b></td><td>" + (a[2] != null ? a[2] : "-") + "</td></tr>"; }).join("") + "</table>" : "") +
+    (quiet.length ? "<p>Nobody this week: " + e(quiet.join(", ")) + ".</p>" : "") + (y && y.iv != null ? "<p>UseMart item pages looked at yesterday: <b>" + y.iv + "</b></p>" : "") +
+    '<p style="color:#5b6b80;font-size:13px">' + e(foot) + "<br>Sent by Scott Hub.</p></div>";
+  return { subject: subject, text: text, html: html };
+}
+function reportTick(P, now) {      // called every 10 minutes
+  const today = Utilities.formatDate(now, "America/Chicago", "yyyy-MM-dd"), hour = Number(Utilities.formatDate(now, "America/Chicago", "H")), yest = rpBack(today, 1);
+  const due = hour >= RP_HOUR && hour < RP_NOON && P.getProperty("rp_mailed") !== today, need = P.getProperty("rp_saved") !== yest;
+  if (!due && !need) return "";
+  const j = rpFetch(today);
+  if (j && need) rpSave(P, j, today);
+  if (!due || (!j && hour < RP_HOUR + 1)) return j ? "saved" : "no counts";          // no answer at 7: keep trying until 8, then send without them
+  P.setProperty("rp_mailed", today);                                                 // first, so a slow send can never go out twice
+  try { const m = rpLetter(P, j, today); MailApp.sendEmail(Session.getEffectiveUser().getEmail(), m.subject, m.text, { htmlBody: m.html, name: "Scott Hub" }); }
+  catch (err) { P.deleteProperty("rp_mailed"); throw err; }
+  P.setProperty("rp_mailed_at", now.toISOString());
+  return "mailed";
+}
+function reportPart(P) {           // what the phone gets: the newest days only
+  return { days: rpDays(P).slice(-RP_SHOW), mailed_at: P.getProperty("rp_mailed_at") || null, note: P.getProperty("rp_note") || null };
 }
 function removeServerWatch() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "checkServer") ScriptApp.deleteTrigger(t); });
