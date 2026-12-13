@@ -35,13 +35,13 @@ check("...the subject says it's all running and how many came", /all running/.te
 check("...the four questions are answered", ["Is anything broken?", "Are we growing?", "Are we making money?", "Are people coming back?"].every(q => m.body.includes(q) && m.html.includes(q)));
 check("...six days is not a week: it doesn't call it growth", /needs a full week/.test(m.body), m.body);
 check("...what isn't counted says so, no made-up zero", /App sales aren't connected yet/.test(m.body) && /Not counted yet\./.test(m.body) && /Google Play installs/.test(m.body) && !/\$0/.test(m.body));
-check("...busy apps in the list, a quiet one on one line", /Day Hub: 2/.test(m.body) && /Nobody this week|Pet Hub/.test(m.body), m.body);
+check("...busy apps in the list, a quiet one on one line", /Day Hub: 2/.test(m.body) && /Nobody yesterday: Pet Hub\./.test(m.body) && !/this week|in 7 days\n/.test(m.body) && !m.html.includes("Pages opened, 7 days"), m.body);
 check("...no 'null', 'undefined' or 'NaN' anywhere", !/null|undefined|NaN/.test(m.body + m.html + m.subject));
 check("7:10 and 11:50 AM: never twice", w.tick("2026-12-14T13:10:00Z") === "" && w.tick("2026-12-14T17:50:00Z") === "" && w.mail.length === 1);
 check("the phone gets the days and when it was sent", w.ctx.part(w.P).days.length === 6 && w.ctx.part(w.P).mailed_at === "2026-12-14T13:00:00.000Z");
 for (let i = 15; i <= 30; i++) { w.feed = feed("2026-12-" + i); w.tick(`2026-12-${i}T06:10:00Z`); w.tick(`2026-12-${i}T13:00:00Z`); }
 m = w.mail[w.mail.length - 1];
-check("two full weeks later: this week next to last week", w.mail.length === 17 && /70 pages opened in 7 days, the same as the week before \(70\)/.test(m.body), m.body);
+check("two full weeks later: this week next to last week", w.mail.length === 17 && /70 pages opened in 7 days, the same as the week before \(70\)/.test(m.body) && /Nobody this week: Pet Hub\./.test(m.body) && /Day Hub: 2, 28/.test(m.body) && m.html.includes("Pages opened, 7 days"), m.body);
 delete w.props["rp_2026-12-25"]; w.feed = feed("2026-12-31"); w.tick("2026-12-31T06:10:00Z");
 check("a day it missed this week is filled in from the counter", !!w.props["rp_2026-12-25"]);
 delete w.props["rp_2026-12-20"]; w.tick("2026-12-31T13:00:00Z"); m = w.mail[w.mail.length - 1];

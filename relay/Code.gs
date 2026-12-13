@@ -376,17 +376,18 @@ function rpLetter(P, j, today) {
   const apps = y && y.u ? Object.keys(RP_NAMES).filter(function (k) { return y.u[k] != null; }).map(function (k) { return [RP_NAMES[k], y.u[k], rpSum(F.days, F.yest, 7, function (x) { return x.v && x.v[k] != null ? x.v[k] : null; })]; })
     .sort(function (a, b) { return b[1] - a[1] || (b[2] || 0) - (a[2] || 0); }) : [];
   const busy = apps.filter(function (a) { return a[1] || a[2]; }), quiet = apps.filter(function (a) { return !a[1] && !a[2]; }).map(function (a) { return a[0]; });
+  const full = apps.some(function (a) { return a[2] != null; }), none = full ? "Nobody this week: " : "Nobody yesterday: ";       // "this week" only when a whole week was counted
   const foot = "A visitor is someone who opened the web page, you included. People inside an installed app aren't counted. Not counted yet: " + RP_NOT_YET + ".";
   const subject = (bad.length ? "⚠️ Marvel Corp: " + rpPl(bad.length, "thing") + " to look at" : "☀️ Marvel Corp: all running") + (F.visitors != null ? " · " + rpPl(F.visitors, "visitor") + " yesterday" : "");
   const text = "Marvel Corp, " + day + "\n\n" + Q.map(function (q) { return q[0] + "\n" + q[1]; }).join("\n\n") +
-    (busy.length ? "\n\nVisitors yesterday, then pages opened in 7 days\n" + busy.map(function (a) { return a[0] + ": " + a[1] + (a[2] != null ? ", " + a[2] : ""); }).join("\n") : "") +
-    (quiet.length ? "\n\nNobody this week: " + quiet.join(", ") + "." : "") + (y && y.iv != null ? "\n\nUseMart item pages looked at yesterday: " + y.iv : "") + "\n\n" + foot + "\n\nSent by Scott Hub.";
+    (busy.length ? "\n\nVisitors yesterday" + (full ? ", then pages opened in 7 days" : "") + "\n" + busy.map(function (a) { return a[0] + ": " + a[1] + (a[2] != null ? ", " + a[2] : ""); }).join("\n") : "") +
+    (quiet.length ? "\n\n" + none + quiet.join(", ") + "." : "") + (y && y.iv != null ? "\n\nUseMart item pages looked at yesterday: " + y.iv : "") + "\n\n" + foot + "\n\nSent by Scott Hub.";
   const e = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>"); };
   const html = '<div style="font:16px/1.5 Arial,sans-serif;color:#12233b;max-width:560px"><h2 style="margin:0 0 2px">Marvel Corp</h2><div style="color:#5b6b80;margin-bottom:14px">' + e(day) + "</div>" +
     Q.map(function (q, i) { return '<div style="border-left:4px solid ' + (i === 0 && bad.length ? "#d93025" : i === 0 ? "#1e8e3e" : "#c9d3e0") + ';padding:2px 0 2px 12px;margin:0 0 12px"><b>' + e(q[0]) + "</b><br>" + e(q[1]) + "</div>"; }).join("") +
-    (busy.length ? '<table cellpadding="6" style="border-collapse:collapse;width:100%;font-size:15px"><tr style="text-align:right;color:#5b6b80"><td></td><td>Visitors yesterday</td><td>Pages opened, 7 days</td></tr>' +
-      busy.map(function (a) { return '<tr style="border-top:1px solid #e3e8ef;text-align:right"><td style="text-align:left">' + e(a[0]) + "</td><td><b>" + a[1] + "</b></td><td>" + (a[2] != null ? a[2] : "-") + "</td></tr>"; }).join("") + "</table>" : "") +
-    (quiet.length ? "<p>Nobody this week: " + e(quiet.join(", ")) + ".</p>" : "") + (y && y.iv != null ? "<p>UseMart item pages looked at yesterday: <b>" + y.iv + "</b></p>" : "") +
+    (busy.length ? '<table cellpadding="6" style="border-collapse:collapse;width:100%;font-size:15px"><tr style="text-align:right;color:#5b6b80"><td></td><td>Visitors yesterday</td>' + (full ? "<td>Pages opened, 7 days</td>" : "") + "</tr>" +
+      busy.map(function (a) { return '<tr style="border-top:1px solid #e3e8ef;text-align:right"><td style="text-align:left">' + e(a[0]) + "</td><td><b>" + a[1] + "</b></td>" + (full ? "<td>" + (a[2] != null ? a[2] : "-") + "</td>" : "") + "</tr>"; }).join("") + "</table>" : "") +
+    (quiet.length ? "<p>" + none + e(quiet.join(", ")) + ".</p>" : "") + (y && y.iv != null ? "<p>UseMart item pages looked at yesterday: <b>" + y.iv + "</b></p>" : "") +
     '<p style="color:#5b6b80;font-size:13px">' + e(foot) + "<br>Sent by Scott Hub.</p></div>";
   return { subject: subject, text: text, html: html };
 }
