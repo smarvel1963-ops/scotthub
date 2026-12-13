@@ -46,7 +46,7 @@
  * v7 (Scott 11/01: "should be able to get from my calendar all key bdays"): "get"'s calendar also carries
  * birthdays = the next 12 months (title + day only) from Google's Contacts "Birthdays" calendar - read by id because
  * getAllCalendars() leaves it out - plus his own calendar's events titled birthday / bday / anniversary / 🎂, and
- * birthdays_from = which of the two were read. Cached 1 hour. Nothing else changes; an older phone ignores the fields.
+ * birthdays_from = which of them were read. Cached 1 hour. Nothing else changes; an older phone ignores the fields.
  *
  * v8 (Scott 11/04: "i have idea outside of the office all the time" / "yes build both"): the idea box. The phone saves typed ideas
  * here even while the PC is off (decide pass, same as "learn"); the PC takes them on its next "pull". Text only, cut to IDEA_TEXT. Nothing
@@ -70,6 +70,10 @@
  * away: "can't check", never a strike and never "up". "get" -> parts.watch.usemart = {state, since, why, checked_at, code, note}.
  * Needs one more permission (connect to an outside site), so run installServerWatch() once after this goes in and click Allow.
  * A UseMart check that throws never stops the server watch.
+ *
+ * v12 (Scott 12/13: "all my calanders should be murched to onw big one" / "Yes, make it one"): birthdays are also read from My Hubs, the
+ * calendar Day Hub keeps in his Google account, so his main calendar doesn't need a second set. Found by the line the Hubs put in its
+ * description, never by its name. birthdays_from.hubs says if it was there. A birthday on both counts once.
  * Tasks (POST, body JSON):
  *   {task:"put",    key, part:"masterhub"|"desktop", data:{...}}             PC
  *   {task:"put",    key:<server key>, part:"server", data:{...}}             server (v4)
@@ -566,7 +570,8 @@ function calendar() {
 // back as calendar.birthdays = [{title, day:"YYYY-MM-DD"}] (a handful a year), so the phone can show the next one even
 // when it is weeks away. Two sources, both read-only:
 //   1. Google's "Birthdays" calendar (built from Google Contacts) - NOT in getAllCalendars(), so read by its id;
-//   2. yearly events on his own calendar titled birthday / bday / anniversary / 🎂 (the ones Claude adds for him).
+//   2. yearly events on his own calendar titled birthday / bday / anniversary / 🎂;
+//   3. (v12) the same on My Hubs, the calendar Day Hub makes - that is where his birthdays live since 12/13.
 // One that fails is skipped; only when both fail does the phone get birthdays_error. Never breaks the rest of get.
 // birthdays_from = {contacts, mine} says which sources were read, so "none saved" can't hide a missing Contacts calendar.
 // The window is today up to (not including) the same date next year - every date once, leap years too. The answer is
@@ -574,10 +579,11 @@ function calendar() {
 const BDAY_CAL_IDS = ["addressbook#contacts@group.v.calendar.google.com", "#contacts@group.v.calendar.google.com"];
 const BDAY_MAX = 40;
 const BDAY_CACHE_S = 3600;
+const MYHUBS_MARK = "my-hubs-calendar-1";     // dayhub app.js MYCAL_MARK, in that calendar's description
 const BDAY_RE = /birthday|\bb-?day\b|🎂|anniversary/i;
 function birthdays(start) {
   const cache = (function () { try { return CacheService.getScriptCache(); } catch (err) { return null; } })();
-  const ck = "bday7|" + Utilities.formatDate(start, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const ck = "bday12|" + Utilities.formatDate(start, Session.getScriptTimeZone(), "yyyy-MM-dd");
   try { const hit = cache && cache.get(ck); if (hit) return JSON.parse(hit); } catch (err) { /* read it fresh */ }
   const r = readBirthdays(start);
   try { if (cache && r.ok) cache.put(ck, JSON.stringify(r), BDAY_CACHE_S); } catch (err) { /* too big / no cache: fine */ }
@@ -585,7 +591,7 @@ function birthdays(start) {
 }
 function readBirthdays(start) {
   const end = new Date(start.getTime()); end.setFullYear(end.getFullYear() + 1);
-  const rows = [], seen = {}, from = { contacts: false, mine: false };
+  const rows = [], seen = {}, from = { contacts: false, mine: false, hubs: false };
   // getAllDayStartDate() is midnight in the SCRIPT's zone, so it is read back in that zone; a timed event uses its calendar's
   const day = (cal, ev) => ev.isAllDayEvent() ? Utilities.formatDate(ev.getAllDayStartDate(), Session.getScriptTimeZone(), "yyyy-MM-dd")
     : Utilities.formatDate(ev.getStartTime(), (cal.getTimeZone && cal.getTimeZone()) || Session.getScriptTimeZone(), "yyyy-MM-dd");
@@ -607,7 +613,14 @@ function readBirthdays(start) {
     mine.getEvents(start, end).forEach(function (ev) { if (BDAY_RE.test(String(ev.getTitle() || ""))) add(mine, ev); });
     from.mine = true;
   } catch (err) { last = String(err && err.message || err); }
-  if (!from.contacts && !from.mine) return { ok: false, error: last.slice(0, 160) };
+  try {
+    CalendarApp.getAllOwnedCalendars().forEach(function (cal) {
+      if (String(cal.getDescription() || "").indexOf(MYHUBS_MARK) < 0) return;
+      cal.getEvents(start, end).forEach(function (ev) { if (BDAY_RE.test(String(ev.getTitle() || ""))) add(cal, ev); });
+      from.hubs = true;
+    });
+  } catch (err) { last = String(err && err.message || err); }
+  if (!from.contacts && !from.mine && !from.hubs) return { ok: false, error: last.slice(0, 160) };
   rows.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
   return { ok: true, list: rows.slice(0, BDAY_MAX), from: from };
 }
