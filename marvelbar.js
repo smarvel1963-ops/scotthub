@@ -10,6 +10,7 @@
  *   id      the app's storage name                 name   the app's name in words
  *   color   its colour (on = the words on it)      dark   () => true for the dark box
  *   before  () => the element the line goes in front of. Left out = no line: the app's own box calls MarvelBar.open() (Photo Hub's Home)
+ *   stick   false = the line scrolls away with the page (for an app with its own bar that stays on top). Left out = it stays on top
  *   here    () => false where the line must not show (a set-up screen)
  *   go      () => rows of pages and tools          find   () => rows of the person's own things
  *   links   () => rows that open another app       add    (text, Q) => rows that add something ({ sure: true } puts it first; { look: true } only looks, so Enter runs it)
@@ -99,6 +100,7 @@
   const MAG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>`, MIC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>`;
   const CSS = `
 #mbBar { position: sticky; top: 0; z-index: 8; display: flex; padding: calc(env(safe-area-inset-top, 0px) + 6px) 14px 4px; margin-bottom: calc(-1 * env(safe-area-inset-top, 0px)); pointer-events: none; }
+#mbBar.mb-flow { position: relative; }
 .mb-pill { pointer-events: auto; flex: 1; min-width: 0; max-width: 640px; margin: 0 auto; display: flex; align-items: center; height: 42px; border-radius: 21px; background: #fff; color: #2b2840; border: 1.5px solid var(--mba); box-shadow: 0 3px 12px rgba(6, 10, 30, .22); overflow: hidden; }
 .mb-pill button { height: 100%; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
 .mb-pill svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -136,7 +138,7 @@ body.mb-open { overflow: hidden; }
   function slot() {                                                            // the one line at the top; asked again whenever the app redraws
     if (!C) return; const on = tryIt(() => (C.here ? C.here() : true), true), at = tryIt(() => C.before && C.before(), null); let el = document.getElementById("mbBar");
     if (!on || !at) { if (el) el.remove(); return; } if (el) return;
-    el = document.createElement("div"); el.id = "mbBar"; el.style.setProperty("--mba", C.color);
+    el = document.createElement("div"); el.id = "mbBar"; if (C.stick === false) el.className = "mb-flow"; el.style.setProperty("--mba", C.color);   // stick false: it scrolls away with the page (the app has its own top bar)
     el.innerHTML = `<div class="mb-pill"><button type="button" class="mb-say" data-mbopen="1">${MAG}<span>${SAY}</span></button><button type="button" class="mb-mic" data-mbopen="mic" aria-label="Say what you'd like to do">${MIC}</button></div>`;
     at.before(el); el.addEventListener("click", e => { const b = e.target.closest("[data-mbopen]"); if (b) open(b.dataset.mbopen === "mic"); });
   }
