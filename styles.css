@@ -170,9 +170,15 @@ body.tl .needs li.more { padding: 6px 12px; font-size: 13px; }
 @media (min-width: 560px) { .tl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tl-place .tl-cancel { background: var(--tl-pill); border: 1px solid var(--line); color: inherit; }
 
-/* v21 Update ready: top of the front screen, both looks */
-.upd-bar { display: block; width: 100%; min-height: 48px; margin: 0 0 12px; padding: 10px 14px; border: 0; border-radius: 12px;
-  background: linear-gradient(90deg, #15803d, #22c55e, #15803d); color: #fff; font: inherit; font-weight: 800; text-align: center; cursor: pointer; }
+/* v52 THE GREEN UPDATE BUTTON: first on the screen, edge to edge, like in every Hub (Scott 12/15, 12/16) */
+.upd-bar { display: block; position: sticky; top: 0; z-index: 9; width: 100%; margin: 0; padding: calc(9px + env(safe-area-inset-top, 0px)) 12px 9px; border: 0; border-bottom: 2px solid #bbf7d0; border-radius: 0;
+  background: linear-gradient(90deg, #166534, #15803d, #166534); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.upd-in { display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto; } .upd-in i { flex: none; font-style: normal; font-size: 26px; line-height: 1; } .upd-t { flex: 1; min-width: 0; }
+.upd-t b { display: block; font-size: 17px; font-weight: 800; line-height: 1.2; } .upd-t small { display: block; font-size: 13px; font-weight: 600; }
+.upd-in em { flex: none; font-style: normal; padding: 10px 14px; border-radius: 12px; background: #fff; color: #166534; font-size: 15px; font-weight: 800; white-space: nowrap; }
+body.upd-on #mbBar { top: var(--upd-h, 64px); padding-top: 6px; margin-bottom: 0; }
+.upd-ver { text-align: center; font-size: 13px; color: var(--muted); margin: 18px 0 4px; } .upd-ver button { min-height: 44px; margin-left: 6px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font-weight: 700; cursor: pointer; }
+.upd-new { display: block; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 1px solid #22c55e; border-radius: 12px; background: #14532d; color: #fff; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; } .upd-new u { font-weight: 800; }
 /* v23 Talk to Claude + idea box */
 .claudego { display: block; text-align: center; text-decoration: none; padding: 12px; font-size: 16px; }
 .ideaform { display: grid; gap: 8px; margin: 6px 0 10px; }

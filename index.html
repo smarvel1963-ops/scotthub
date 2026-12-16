@@ -23,6 +23,8 @@
 </head>
 <body>
   <script>try { if (localStorage.getItem("scotthub.look") !== "classic") document.body.classList.add("tl"); } catch (e) { /* private mode */ }</script><!-- v21: no flash of the old look while app.js loads -->
+  <!-- v52 THE GREEN UPDATE BUTTON: the first thing on the screen, edge to edge, the whole bar is the button (Scott 12/15, 12/16: "green update bubble on top was requirement for all our apps") -->
+  <button id="updBar" class="upd-bar hidden" data-act="update" type="button"></button>
   <!-- v19 TILES LOOK (Scott 11/01): shown unless this phone chose "classic" (the default since v21) -->
   <div id="tlTop" class="tl-top">
     <div class="tl-brand"><i></i>SCOTT HUB</div>
@@ -39,7 +41,6 @@
   </header>
 
   <main>
-    <button id="updBar" class="upd-bar hidden" data-act="update">✨ Update ready — tap to update</button>
     <section id="trBand" class="tr-band" aria-label="Traffic"></section>
 <section id="gxBand" class="gx-band" aria-label="Graphs"></section>
     <section id="tlHero" class="tl-hero" aria-label="Now"></section>
@@ -78,6 +79,7 @@
       <button data-act="refresh"><span>🔄</span>Refresh</button>
       <button data-act="look-tiles"><span>✨</span>New look</button>
     </nav>
+    <p class="upd-ver" id="ver"></p>   <!-- v52 version + Check for updates -->
   </main>
 
   <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
