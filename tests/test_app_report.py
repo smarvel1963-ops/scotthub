@@ -51,7 +51,7 @@ with sync_playwright() as p:
     check("the four questions, answered from real counts", all(q in x for q in ("Is anything broken?", "No. Every page answers.", "Are we growing?", "Are we making money?", "Are people coming back?")), x)
     check("two full weeks: this week next to the week before", "35 pages opened in 7 days, 14 more than the week before." in x, x)
     check("what isn't counted says so", "App sales aren't connected yet." in x and "Not counted yet." in x and "$0" not in x)
-    check("every app has a line, Photo Hub's says it isn't counted", pg.locator("#sheetBody .rp-app").count() == 19 and "visitors aren't counted here yet" in pg.locator("[data-open='rep:photohub']").inner_text())
+    check("every app has a line, Photo Hub's says it isn't counted", pg.locator("#sheetBody .rp-app").count() == 20 and "visitors aren't counted here yet" in pg.locator("[data-open='rep:photohub']").inner_text())
     check("no stray words, fits the phone", not bad(x) and pg.evaluate(wide) == 0, (bad(x), pg.evaluate(wide)))
     pg.locator("[data-open='rep:dayhub']").click(); pg.wait_for_timeout(300); x = body(pg); shot(pg, "dayhub")
     check("one app: its own numbers", pg.inner_text("#sheetTitle") == "Day Hub" and "Visitors today" in x and "21" in x and "the week before 7" in x and "Google Play" in x, x)
