@@ -312,7 +312,7 @@ function installServerWatch() {
 const RP_KEEP = 70, RP_SHOW = 35, RP_HOUR = 7, RP_NOON = 12;
 const RP_NAMES = { "usemart.net": "UseMart", "cmmgsports.com": "CMMG Sports Edge", "sitesbymarvel.com": "Sites by Marvel", hubs: "All-apps page", dayhub: "Day Hub", moneyhub: "Money Hub",
   autohub: "Auto Hub", homehub: "Home Hub", triphub: "Trip Hub", cruisehub: "Cruise Hub", familyhub: "Family Hub", pethub: "Pet Hub", cookinghub: "Cooking Hub", jobhub: "Job Hub",
-  healthhub: "Health Hub", collectionhub: "Collection Hub", photohub: "Photo Hub", marvelmagic: "Marvel Magic", seniorhub: "Senior Hub", granthub: "Grant Hub", hubuniverse: "Hub Universe" };
+  healthhub: "Health Hub", collectionhub: "Collection Hub", photohub: "Photo Hub", marvelmagic: "Marvel Magic", seniorhub: "Senior Hub", granthub: "Grant Hub", legacyhub: "Legacy Hub", toolhub: "Tool Hub", savingshub: "Savings Hub", emergencyhub: "Emergency Hub", repairhub: "Repair Hub", hubuniverse: "Hub Universe" };
 const RP_NOT_YET = "Google Play installs, ratings and crashes; app sales; how many people come back";
 const rpNum = function (v) { return Math.max(0, Math.round(Number(v) || 0)); };
 function rpBack(day, n) { return new Date(Date.parse(day + "T12:00:00Z") - n * 86400000).toISOString().slice(0, 10); }
