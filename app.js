@@ -924,7 +924,7 @@ function shAppPage(a) {
     ${sec("What it does")}<ul class="shfeat">${a.features.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
 }
 // v38 DAILY CHECKS - Desktop owns the colours (daily_checks in the desktop part); this only draws them.
-const DC_OPEN = { inboxes: "email", important: "email", posts: "ads", testing: "projects", money: "money" };
+const DC_OPEN = { inboxes: "email", important: "email", posts: "ads", testing: "projects", money: "money", digital_products: "products" };   // v55: digital_products
 const DC_STATES = ["GREEN", "AMBER", "RED", "GREY"];
 const DC_WORD = { GREEN: "done", AMBER: "gap", RED: "NOT DONE", GREY: "not due" };
 const DC_TONE = { GREEN: "pos", AMBER: "old", RED: "neg", GREY: "" };
@@ -982,6 +982,37 @@ function dcSheet() {
 // v39 SALES, OFFERS & BUYER QUESTIONS (Scott 11/20: "set notifications from ebay or other places to let me know on questions and sales").
 // Desktop's mail scan sends email.market = {days, inboxes:[{inbox, platforms, status}], ebay_inbox_ok, week:{SALE,OFFER,QUESTION},
 // unread:{...}, rows:[...]}; this only shows it. Missing = nothing drawn; never a count Desktop didn't send.
+// v55 DIGITAL PRODUCTS (Scott 12/22 via Desktop: "will hand you designs for these via email figure out how and where to sell tham and add
+// trackers to scott hub"). Desktop's digital_products.compact() -> dk().digital_products. A number Desktop doesn't have shows "--", never 0.
+const DP_ORDER = ["WAITING FOR DESIGN", "DESIGN IN", "MAKING", "READY FOR OK", "SELLING", "PAUSED"];
+const dpN = v => v == null || v === "" ? "--" : String(v);
+const dpM = v => v == null || v === "" ? "--" : money(v);
+const dpWord = s => String(s || "").toLowerCase();
+function dpSheet() {
+  const d = dk().digital_products;
+  if (!d || typeof d !== "object") return `<p class="note">No digital products from Desktop yet. They show after its next snapshot.</p>`;
+  const t = obj(d.totals), c = obj(d.counts), P = arr(d.products), need = arr(d.needs_you);
+  let h = "";
+  if (need.length) { h += sec("Needs you"); h += need.map(x => row(String(x), "", "", "old")).join(""); }
+  h += sec("Sales · " + (/^\d{4}-\d\d$/.test(String(d.month || "")) ? new Date(d.month + "-15T12:00:00").toLocaleString("en-US", { month: "long", year: "numeric" }) : "this month"));
+  h += row("Sold this month", dpN(t.month_sales), "", Number(t.month_sales) > 0 ? "pos" : "");
+  h += row("Money this month", dpM(t.month_money), "", Number(t.month_money) > 0 ? "pos" : "");
+  h += row("Money all time", dpM(t.all_money));
+  h += sec("Where they stand");
+  h += row("Products", String(P.length), DP_ORDER.filter(s => Number(c[s]) > 0).map(s => c[s] + " " + dpWord(s)).join(" · ") || "none yet");
+  h += row("Design emails in", dpN(d.designs_in));
+  h += sec("Products");
+  h += P.map(p => {
+    const m = obj(p.month), a = obj(p.all_time), L = arr(p.listed);
+    const sub = [p.hub, dpWord(p.status), p.price != null ? money(p.price) : "no price yet", L.length ? "on " + L.join(", ") : "not listed",
+                 p.designs ? p.designs + " design" + (p.designs > 1 ? "s" : "") : "no design yet"].filter(Boolean).join(" · ") +
+                (p.status === "SELLING" ? " | this month: " + dpN(m.views) + " views · " + dpN(m.downloads) + " downloads · " + dpN(m.sales) + " sold · all time " + dpM(a.money) : "");
+    return row(p.title || p.id || "(no name)", p.status === "SELLING" ? dpM(m.money) : dpWord(p.status), sub, p.status === "SELLING" ? "pos" : p.status === "READY FOR OK" ? "old" : "");
+  }).join("") || `<p class="note">No products yet.</p>`;
+  const look = d.checked_at ? "Design emails checked " + ago(ageMin(d.checked_at)) + "." : "Design emails not checked yet.";
+  h += `<p class="note">${esc(look)}${d.error ? " Last look failed: " + esc(d.error) + "." : ""} Nothing is listed for sale until you say yes.</p>`;
+  return h;
+}
 const MKT_KIND = { SALE: "sold", OFFER: "offer", QUESTION: "question" };
 const mktWaiting = m => { const u = obj(obj(m).unread); return (Number(u.SALE) || 0) + (Number(u.OFFER) || 0) + (Number(u.QUESTION) || 0); };
 function mktSection(m) {
@@ -1154,6 +1185,7 @@ const SHEETS = {
     h += `<p class="note">Counted from the "new subscriber / sale / payout" emails Winible and Whop send - Winible has no API. Day Hub / Cruise Hub (Marvel Corp Whop) buyers aren't connected yet.</p>`;
     return h;
   }],
+  products: ["🖨️ Digital products", dpSheet],          // v55 (needs Desktop data)
   cmmg: ["🏢 CMMG", () => {
     const b = mh().bets || {}, po = b.posted || {}, c = dk().cmmg || {};
     const rec = w => w ? `${w.wins}-${w.losses}${w.pushes ? "-" + w.pushes + "P" : ""} · ${Number(w.win_rate).toFixed(1)}%` : "-";
@@ -2052,6 +2084,10 @@ function tileList() {
   const sl = salesSince(salesOf("Winible").concat(salesOf("Whop")), 2);      // v31: real sale emails only (not Whop's announcements)
   add("business", "📈", "Business", String(fn.whop_active ?? "-"), "Whop", sl ? sl + " NEW SALE" + (sl > 1 ? "S" : "") : "", sl ? "pos" : "",
       [dc != null ? "Discord " + dc : "", bk && bk.rank ? "book #" + Number(bk.rank).toLocaleString() : ""].filter(Boolean).join(" · "));
+  { const dp = d.digital_products;      // v55: digital products - only once Desktop sends them
+    if (dp && typeof dp === "object") { const t = obj(dp.totals), c = obj(dp.counts), nu = arr(dp.needs_you).length;
+      add("products", "🖨️", "Products", t.month_sales == null ? "--" : String(t.month_sales), "sold this month", nu ? "NEEDS YOU" : Number(c.SELLING) ? "SELLING" : "", nu ? "old" : Number(c.SELLING) ? "pos" : "",
+          arr(dp.products).length + " products · " + (Number(c.SELLING) || 0) + " selling · " + (Number(c.MAKING) || 0) + " being made"); } }
   { const W = salesOf("Winible"), n2 = salesSince(W, 2), last = W.map(r => r.date).filter(isYmd).sort().pop();      // v31
     add("winible", "🎟️", "Winible", String(salesSince(W, 30)), "new in 30 days", n2 ? n2 + " NEW" : "", n2 ? "pos" : "", last ? "last sale " + dayName(last) : "no sales yet"); }
   { const P = salesOf("Whop"), n2 = salesSince(P, 2), rev = obj(obj(d.cmmg).bank).whop_revenue;      // v31
