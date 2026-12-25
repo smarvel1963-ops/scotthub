@@ -45,6 +45,7 @@ const SB_GO = [
   ["ebay", "🏷️", "eBay", "ebay store, feedback, selling"],
   ["business", "📈", "Business", "followers, discord, funnel, subscribers, books, sales"],
   ["whop", "💜", "Whop", "subscribers, members, paid, subscription sales"],
+  ["products", "🖨️", "Digital products", "printables, planners, digital, etsy, sold this month, products"],   // v56: the v55 page the bar did not know
   ["winible", "🎟️", "Winible", "pick sales, customers"],
   ["cmmg", "🏢", "CMMG", "company, my half, 50%, partner, posted record, company books"],
   ["pages", "📊", "Page status", "pages, page records, pending, fire 10, ice, pro track, prime 4, best page"],

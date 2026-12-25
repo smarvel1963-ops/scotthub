@@ -926,6 +926,7 @@ function shAppPage(a) {
 // v38 DAILY CHECKS - Desktop owns the colours (daily_checks in the desktop part); this only draws them.
 const DC_OPEN = { inboxes: "email", important: "email", posts: "ads", testing: "projects", money: "money", digital_products: "products" };   // v55: digital_products
 const DC_STATES = ["GREEN", "AMBER", "RED", "GREY"];
+const DC_FIRST = "complaints";   // v56 Customer complaints first, the whole row (Scott 12/25: "customer cpmplaints highest priority" -> "Yes, add the box")
 const DC_WORD = { GREEN: "done", AMBER: "gap", RED: "NOT DONE", GREY: "not due" };
 const DC_TONE = { GREEN: "pos", AMBER: "old", RED: "neg", GREY: "" };
 const hm12 = s => { const m = /(\d\d):(\d\d)/.exec(String(s || "")); if (!m) return ""; const h = +m[1]; return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
@@ -935,7 +936,7 @@ function dcData() {
   if (c.error) return { bad: "Desktop couldn't build them: " + String(c.error) };
   if (c.day !== todayCT()) return { bad: "last built " + (isYmd(c.day) ? dayName(c.day) : "?") + " - not today's yet" };
   const boxes = (Array.isArray(c.boxes) ? c.boxes : []).filter(b => b && typeof b === "object" && DC_STATES.includes(b.state))
-    .slice().sort((a, z) => String(a.at || "99:99").localeCompare(String(z.at || "99:99")));
+    .slice().sort((a, z) => (z.key === DC_FIRST) - (a.key === DC_FIRST) || String(a.at || "99:99").localeCompare(String(z.at || "99:99")));
   return boxes.length ? { boxes, built: c.built_at } : { bad: "no boxes in today's daily checks" };
 }
 // v40 SCOREBOARD (Scott 11/21: "yes sir lets take what makes sense" - one number per team that shows it's helping). Desktop forwards
@@ -968,7 +969,7 @@ function renderChecks() {
     if (D.bad) { el.innerHTML = `<div class="dc-head"><b>Daily checks</b><span>--</span></div><p class="dc-note">${esc(D.bad)}</p>`; return; }
     const g = D.boxes.filter(b => b.state === "GREEN").length, t = hm12(D.built);
     el.innerHTML = `<div class="dc-head" data-open="checks" role="button" tabindex="0"><b>Daily checks</b><span>${g} of ${D.boxes.length} green${t ? " · " + esc(t) : ""} ›</span></div>` +
-      `<div class="dc-grid">` + D.boxes.map(b => `<div class="dc-b dc-${b.state.toLowerCase()}" data-open="${esc(DC_OPEN[b.key] || "checks")}" role="button" tabindex="0">` +
+      `<div class="dc-grid">` + D.boxes.map(b => `<div class="dc-b dc-${b.state.toLowerCase()}${b.key === DC_FIRST ? " dc-first" : ""}" data-open="${esc(DC_OPEN[b.key] || "checks")}" role="button" tabindex="0">` +
       `<b>${esc(b.title || b.key)}</b><small>${esc(b.line || "")}</small></div>`).join("") + `</div>`;
   } catch (e) { el.innerHTML = `<p class="dc-note">Daily checks hit a snag: ${esc(e.message || e)}</p>`; }
 }
@@ -976,7 +977,46 @@ function dcSheet() {
   const D = dcData();
   if (D.bad) return `<p class="note">${esc(D.bad)}</p>`;
   return D.boxes.map(b => row(b.title || b.key, DC_WORD[b.state], (b.at ? "due " + hm12(b.at) + " · " : "") + (b.line || ""), DC_TONE[b.state])).join("") +
-    `<p class="note">Desktop decides each colour; Scott Hub only shows it. Green = done in full today · amber = done with a gap · red = failed, or due and not done · grey = not due yet.${D.built ? " Built " + esc(hm12(D.built)) + "." : ""}</p>`;
+    `<p class="note">Desktop decides each colour; Scott Hub only shows it. Green = done in full today · amber = done with a gap · red = failed, or due and not done · grey = not due yet.${D.built ? " Built " + esc(hm12(D.built)) + "." : ""}</p>` +
+    otRuleNote();
+}
+// v56 ON TIME (Scott 12/25 via Desktop: "top of scott hub at x percent of our check are completed on time"). Desktop works the % out:
+// daily_checks.on_time = {today:{due,on_time,late,missed,pct}, week:{same, 7 days}, days:{ymd:{...}}, line, rule}. This only draws it, at the
+// very top of the page. pct null = nothing due yet -> "--", never 0. Not today's numbers -> today shows "--".
+const otPct = v => (v == null || v === "" || !isFinite(+v)) ? "--" : Math.round(+v) + "%";
+function otData() {
+  const c = dk().daily_checks;
+  if (!c || typeof c !== "object" || !c.on_time || typeof c.on_time !== "object") return null;
+  return { o: c.on_time, stale: c.day !== todayCT() };
+}
+function otRuleNote() {
+  const D = otData();
+  return D && D.o.rule ? `<p class="note">On time: ${esc(String(D.o.rule).replace(/\b(\d\d:\d\d)\b/g, m => hm12(m)))}.</p>` : "";
+}
+function renderOnTime() {
+  const el = $("#otBand"); if (!el) return;
+  try {
+    const D = otData();
+    if (!D) { el.innerHTML = ""; return; }
+    const t = D.stale ? {} : (D.o.today && typeof D.o.today === "object" ? D.o.today : {});
+    const w = D.o.week && typeof D.o.week === "object" ? D.o.week : {};
+    const bits = [];
+    if (t.due != null) bits.push(`${esc(t.on_time ?? "--")} of ${esc(t.due)} on time`);
+    if (+t.late > 0) bits.push(`${esc(t.late)} late`);
+    if (+t.missed > 0) bits.push(`${esc(t.missed)} missed`);
+    const days = D.o.days && typeof D.o.days === "object" ? Object.keys(D.o.days).filter(isYmd).sort().slice(-7) : [];
+    const bars = days.map(d => {
+      const p = D.o.days[d] && D.o.days[d].pct, h = p == null || p === "" || !isFinite(+p) ? 0 : Math.max(3, Math.round(30 * Math.min(100, +p) / 100));
+      const wd = new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "narrow" });
+      return `<i title="${esc(dayName(d))}: ${esc(otPct(p))}"><s style="height:${h}px"></s><em>${esc(wd)}</em></i>`;
+    }).join("");
+    const sub = D.stale ? "today's not counted yet" : t.pct == null ? "nothing due yet today" : bits.join(" · ");
+    el.innerHTML = `<div class="ot" data-open="checks" role="button" tabindex="0">` +
+      `<b class="ot-n">${esc(D.stale ? "--" : otPct(t.pct))}</b>` +
+      `<div class="ot-t"><b>of today's checks done on time</b><small>${sub}</small>` +
+      `<small>Last 7 days <b>${esc(otPct(w.pct))}</b>${w.due != null ? ` (${esc(w.on_time ?? "--")} of ${esc(w.due)})` : ""}</small></div>` +
+      (bars ? `<div class="ot-bars" aria-hidden="true">${bars}</div>` : "") + `</div>`;
+  } catch (e) { el.innerHTML = `<p class="dc-note">On-time count hit a snag: ${esc(e.message || e)}</p>`; }
 }
 
 // v39 SALES, OFFERS & BUYER QUESTIONS (Scott 11/20: "set notifications from ebay or other places to let me know on questions and sales").
@@ -1735,6 +1775,7 @@ function render() {
   $("#apBubble").classList.toggle("hidden", !ap().enabled);
   $("#umBubble").classList.toggle("hidden", !umHave());
   renderBrief();
+  renderOnTime();      // v56
   renderChecks();      // v38
   renderSites();       // v42
   renderScore();       // v40
@@ -1749,7 +1790,7 @@ function render() {
 // ── v21 UPDATE READY ──
 // The worker fetches new files when the app is OPENED, but a phone resumes an app left open on its old code. version.json says
 // what's published; a mismatch shows the button at the top of the front screen, in both looks.
-const VERSION = "55";   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
+const VERSION = "56";   // v56 12/25: % of the checks done on time at the top (Scott via Desktop: "top of scott hub at x percent of our check are completed on time")   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
 async function checkUpdate() {
   try {
     const r = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
@@ -1760,7 +1801,7 @@ async function checkUpdate() {
 }
 // v52: the same bar as in the Hubs (words, look, the very top of the screen, the page moves down by as much).
 let UPD_NEW = false;
-const WHATS_NEW = "Five new apps are under Apps and on the list to send: Legacy, Tool, Savings, Emergency and Repair Hub. And the new 🖨️ Products page shows how the printables are selling.";   // shown once after an update
+const WHATS_NEW = "At the top: how many of today's checks got done on time, with the last 7 days beside it. Tap it to see every check.";   // shown once after an update
 function paintUpd(icon = "✨", line = "Update ready", small = "Takes a few seconds", go = "Update now") {
   const b = $("#updBar"); b.classList.toggle("hidden", !UPD_NEW); document.body.classList.toggle("upd-on", UPD_NEW); if (!UPD_NEW) return;
   if (document.body.firstElementChild !== b) document.body.prepend(b);      // above the hints bar and everything else
