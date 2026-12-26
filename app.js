@@ -1462,7 +1462,7 @@ const SHEETS = {
   }],
   weather: ["🌤️ Weather", () => {          // v19
     const P = loadJ(K_PLACE, null), edit = `<button class="pay undo" data-act="place-edit">${P ? "Change town" : "Set your town"}</button>`;
-    if (!P) return `<p class="note">No town set on this phone yet.</p>` + edit;
+    if (!P) return `<p class="note">No town set on this phone yet.</p>` + edit + shadeHtml();
     let h = sec("📍 " + P.label + (WX && WX.at ? " · updated " + ago((Date.now() - WX.at) / 60000) : ""));
     if (wxMine()) {
       const fin2 = v => Number.isFinite(Number(v)), rn = Math.round(Number(WX.rain));
@@ -1479,8 +1479,8 @@ const SHEETS = {
       else if (age > WX_CLEAR_MS) h += `<p class="note neg">${isFinite(age) ? "Last good check " + esc(ago(age / 60000)) : "Not checked yet"} - not current. Tap 🔄 or check a weather app.</p>`;
       else if (!wa.length) h += `<p class="note">No alerts. 👍</p>`;
     } else h += `<p class="note">Getting the forecast…</p>`;
-    return h + `<p class="note">The town stays on this phone only. Forecast from Open-Meteo, alerts from weather.gov.</p>` + edit;
-  }],
+    return h + `<p class="note">The town stays on this phone only. Forecast from Open-Meteo, alerts from weather.gov.</p>` + edit + shadeHtml();
+  }, true],     // v57: opens before the first snapshot too - the town, the forecast and Bright or dark don't need it
   traffic: ["📈 Traffic", trafficSheet, true],   // v41
   views: ["👀 Site views", () => {
     const v = viewData();
@@ -1790,7 +1790,7 @@ function render() {
 // ── v21 UPDATE READY ──
 // The worker fetches new files when the app is OPENED, but a phone resumes an app left open on its old code. version.json says
 // what's published; a mismatch shows the button at the top of the front screen, in both looks.
-const VERSION = "56";   // v56 12/25: % of the checks done on time at the top (Scott via Desktop: "top of scott hub at x percent of our check are completed on time")   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
+const VERSION = "57";   // v57 12/26: Bright or dark on the Weather sheet (Scott 12/25 "All apps must have light and dark mode ability")   // v56 12/25: % of the checks done on time at the top (Scott via Desktop: "top of scott hub at x percent of our check are completed on time")   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
 async function checkUpdate() {
   try {
     const r = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
@@ -1834,6 +1834,20 @@ async function applyUpdate() {
 
 // ── v19 TILES LOOK (switch: scotthub.look; v21: on unless this phone chose "classic") ──
 const K_LOOK = "scotthub.look", K_PLACE = "scotthub.place", K_WX = "scotthub.wx";
+// v57 12/26 Scott 12/25 "All apps must have light and dark mode ability" + 12/26 "Yes, both" (follow the phone, with a switch): bright or
+// dark. "auto" = match the phone's own dark mode (the default), "sun" = sunrise to sunset (how it was v19-v56), "bright" = always bright,
+// "dark" = always dark. The Weather sheet has the four buttons.
+const K_SHADE = "scotthub.shade", SHADES = [["auto", "📱", "Match my phone"], ["sun", "☀️🌙", "Sunrise to sunset"], ["bright", "☀️", "Always bright"], ["dark", "🌙", "Always dark"]];
+const shadeKey = () => { const k = store.get(K_SHADE) || "auto"; return SHADES.some(x => x[0] === k) ? k : "auto"; };
+function shadeDay(ph) {
+  const k = shadeKey();
+  if (k === "bright") return true;
+  if (k === "dark") return false;
+  if (k === "auto") { try { return !matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return ph.day; } }
+  return ph.day;
+}
+const shadeHtml = () => sec("Bright or dark") + `<div class="cbtns shade">${SHADES.map(([k, ic, t]) => `<button class="cb${k === shadeKey() ? " on" : ""}" data-act="shade" data-shade="${k}" aria-pressed="${k === shadeKey()}">${ic} ${t}</button>`).join("")}</div>`
+  + `<p class="note">${tilesOn() ? "For the new look." : "The Classic look is always dark; this is for the new look."}</p>`;
 const TL_NEEDS_MAX = 3, WX_EVERY_MS = 30 * 60000, WX_RETRY_MS = 5 * 60000;
 const WX_URL = "https://api.open-meteo.com/v1/forecast", GEO_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const WX_OLD_MS = 3 * 3600000;       // alerts older than this are never shown as an all-clear
@@ -1937,12 +1951,14 @@ function dayPhase() {
   return { day: hr >= 7 && hr < 18, next: null };
 }
 function applyLook() {
-  const on = tilesOn(), ph = dayPhase(), b = document.body;
-  b.classList.toggle("tl", on); b.classList.toggle("tl-day", on && ph.day); b.classList.toggle("tl-night", on && !ph.day);
+  const on = tilesOn(), ph = dayPhase(), b = document.body, day = shadeDay(ph);       // v57: the Bright or dark pick
+  b.classList.toggle("tl", on); b.classList.toggle("tl-day", on && day); b.classList.toggle("tl-night", on && !day);
+  document.documentElement.style.colorScheme = on && day ? "light" : "dark";
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute("content", on && ph.day ? "#1d4ed8" : "#0b1020");
+  if (m) m.setAttribute("content", on && day ? "#1d4ed8" : "#0b1020");
   return ph;
 }
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (shadeKey() === "auto") applyLook(); }); } catch (e) { /* old browser */ }
 
 // The overnight low after sunset (tomorrow's minimum), the day's low before it - never above the temperature now.
 function wxLow() {
@@ -2337,6 +2353,7 @@ document.addEventListener("click", e => {
   }
   if (a && a.dataset.act === "needs-more") { NEEDS_ALL = !NEEDS_ALL; renderNeeds(); }
   if (a && (a.dataset.act === "look-tiles" || a.dataset.act === "look-classic")) setLook(a.dataset.act.slice(5));    // v19
+  if (a && a.dataset.act === "shade") { store.set(K_SHADE, a.dataset.shade || "auto"); applyLook(); openSheet("weather"); }    // v57 Bright or dark
   if (a && a.dataset.act === "place-edit") { $("#sheet").classList.add("hidden"); $("#sheet").dataset.key = ""; PLACE_EDIT = true; PLACE_MSG = ""; PLACE_TYPED = null; renderTlHero(); }
   if (a && a.dataset.act === "place-cancel") {          // blur first: on iPhone the text box keeps focus and the redraw would wait
     if (document.activeElement) document.activeElement.blur();

@@ -63,6 +63,7 @@ function sbGo() {
   const L = SB_GO.filter(g => !g[4] || sbTry(g[4], false)).map(([k, ic, t, y]) => ({ id: k, ic, t, y, sub: line(k) || SB_SUB[k] || "", run: sbOpen(k) }));
   L.push({ id: "needs", ic: "🔔", t: "What needs you", y: "what needs me, needs me, urgent, important, anything wrong, what now", sub: sbTry(() => { const n = needs().filter(x => x.open && !cardState(x)).length; return n ? n + (n === 1 ? " thing" : " things") : "All quiet"; }, ""), run: () => { NEEDS_ALL = true; renderNeeds(); sbScroll("#needs")(); } });
   L.push({ id: "refresh", ic: "🔄", t: "Refresh", y: "reload, update the numbers, get the latest", sub: sbTry(() => "Last update " + ago(ageMin(FETCHED_AT)), ""), run: sbAct("refresh") });
+  L.push({ id: "shade", ic: "🌓", t: "Bright or dark", y: "dark mode, light mode, night mode, too bright, too dark, theme", sub: "Match my phone, sunrise to sunset, always bright or always dark", run: sbOpen("weather") });   // v57
   if (tilesOn()) L.push({ id: "town", ic: "📍", t: sbTry(() => loadJ(K_PLACE, null), null) ? "Change my town" : "Set my town", y: "weather town, zip, location, city", sub: "For the weather", run: () => { sbAct("place-edit")(); sbScroll("#tlHero")(); } });
   L.push(tilesOn() ? { id: "look", ic: "🎨", t: "Classic look", y: "old look, switch look, change the look, theme", run: sbAct("look-classic") } : { id: "look", ic: "🎨", t: "New look", y: "tiles, squares, switch look, change the look, theme", run: sbAct("look-tiles") });
   return L;
