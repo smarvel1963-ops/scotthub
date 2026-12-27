@@ -177,6 +177,8 @@ body.tl .needs li.more { padding: 6px 12px; font-size: 13px; }
 .upd-in { display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto; } .upd-in i { flex: none; font-style: normal; font-size: 26px; line-height: 1; } .upd-t { flex: 1; min-width: 0; }
 .upd-t b { display: block; font-size: 17px; font-weight: 800; line-height: 1.2; } .upd-t small { display: block; font-size: 13px; font-weight: 600; }
 .upd-in em { flex: none; font-style: normal; padding: 10px 14px; border-radius: 12px; background: #fff; color: #166534; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.upd-in .upd-badge { flex: none; display: block; width: 40px; height: 40px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); } .upd-in .upd-badge img { display: block; width: 100%; height: 100%; }   /* v58 the Marvel Corp update shield */
+@media (max-width: 359px) { .upd-in .upd-badge { width: 32px; height: 32px; } }   /* a small phone: the words keep to two lines */
 body.upd-on #mbBar { top: var(--upd-h, 64px); padding-top: 6px; margin-bottom: 0; }
 .upd-ver { text-align: center; font-size: 13px; color: var(--muted); margin: 18px 0 4px; } .upd-ver button { min-height: 44px; margin-left: 6px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font-weight: 700; cursor: pointer; }
 .upd-new { display: block; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 1px solid #22c55e; border-radius: 12px; background: #14532d; color: #fff; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; } .upd-new u { font-weight: 800; }
