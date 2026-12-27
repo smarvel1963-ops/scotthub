@@ -346,6 +346,32 @@ async function loadViews() {
   if (s && s.dataset.key === "views" && !s.classList.contains("hidden")) openSheet("views");
 }
 const adCountOld = () => { const r = obj(mh().ad_counts).read; return !isYmd(r) || r < addDays(todayCT(), -2); };   // v25
+// v59 (Scott 12/27: "scott hub should show total ads perday per site completed"): today's posts on each site, "2 / 3" where its
+// poster has a daily cap. mh().ad_counts.sites from the PC (scott_hub_snapshot.ad_sites): Metricool + each poster's own count file.
+const adSites = () => { const S = obj(obj(mh().ad_counts).sites); return isYmd(S.day) && !S.error ? S : null; };
+function adSitesToday() {
+  const S = adSites();
+  if (!S || S.day !== todayCT() || !arr(S.rows).length) return null;
+  const R = arr(S.rows);
+  return { n: R.reduce((t, r) => t + (Number(r.posted) || 0), 0), sites: R.filter(r => Number(r.posted) > 0).length };
+}
+function adSitesHtml() {
+  const err = obj(obj(mh().ad_counts).sites).error;
+  if (err) return `<p class="note">⚠️ The count per site couldn't be read: ${esc(err)}</p>`;
+  const S = adSites();
+  if (!S) return "";
+  const live = S.day === todayCT();
+  let h = sec("Posted today, by site" + (live ? "" : " · " + dayName(S.day) + " · OLD"));
+  h += arr(S.rows).map(r => {
+    const F = arr(r.from), cap = Number.isInteger(r.cap) ? r.cap : null, n = Number(r.posted) || 0, bad = F.some(f => f.failed);
+    const sub = F.map(f => (f.src || "?") + " " + (Number(f.posted) || 0) + (Number.isInteger(f.cap) ? " of " + f.cap : "") +
+                (f.failed ? " · " + f.failed + " failed" : "") + (f.old ? " · not updated in 6 hours" : "")).join(" · ");
+    return row(r.name || r.site || "?", n + (cap != null ? " / " + cap : ""), sub, bad ? "neg" : cap != null && n >= cap ? "pos" : "");
+  }).join("") || `<p class="note">Nothing posted yet today.</p>`;
+  if (arr(S.missing).length) h += `<p class="note">Not counted yet today: ${esc(arr(S.missing).join(", "))}.</p>`;
+  h += `<p class="note">"2 / 3" = 2 posted of the 3 a day that site allows. The PC sends these, so they stop moving while it's off.</p>`;
+  return h;
+}
 // v27: Archive / Trash / Undo on one email
 const K_MAILQ = "scotthub.mailq";
 let MAIL_SENDING = false, MAIL_OPEN = {};
@@ -1313,6 +1339,7 @@ const SHEETS = {
       if (ac.bad_rows) top += `<p class="note">⚠️ ${esc(ac.bad_rows)} post${ac.bad_rows === 1 ? "" : "s"} in the list couldn't be read, so the count may be low.</p>`;
       top += `<p class="note">${ac.ahead || 0} scheduled ahead. Week and month are the last 7 and 30 days. Metricool's posts only, not ones you post by hand or CMMG's Discord, Telegram and X.${isYmd(ac.numbers_read) ? " Posts not scheduled in Metricool, like CMMG's Instagram, only show up to " + dayName(ac.numbers_read) + ", so a low CMMG count here doesn't mean it stopped." : ""}</p>`;
     }
+    top = adSitesHtml() + top;          // v59: per site first - what he asked for
     if (!a.sections || !a.sections.length) return top + `<p class="note">No ads report yet.</p>`;
     const ST = { OK: "✅", FAILED: "❌", LATE: "⚠️", UNKNOWN: "❔" };
     let h = top + `<p class="note">Marvel Desktop's morning report for ${esc(a.report_day ? dayName(a.report_day) : "?")} (built ${esc(a.built_at ? t12(a.built_at) : "?")}) - it grades yesterday's posting.</p>`;
@@ -1790,7 +1817,7 @@ function render() {
 // ── v21 UPDATE READY ──
 // The worker fetches new files when the app is OPENED, but a phone resumes an app left open on its old code. version.json says
 // what's published; a mismatch shows the button at the top of the front screen, in both looks.
-const VERSION = "58";   // v58 12/26: the Marvel Corp update shield on the Update bar (Scott 12/26: "this is for any app when we update app")   // v57 12/26: Bright or dark on the Weather sheet (Scott 12/25 "All apps must have light and dark mode ability")   // v56 12/25: % of the checks done on time at the top (Scott via Desktop: "top of scott hub at x percent of our check are completed on time")   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
+const VERSION = "59";   // v59 12/27: Ads posted today, per site, with each site's daily cap (Scott 12/27: "scott hub should show total ads perday per site completed")   // v58 12/26: the Marvel Corp update shield on the Update bar (Scott 12/26: "this is for any app when we update app")   // v57 12/26: Bright or dark on the Weather sheet (Scott 12/25 "All apps must have light and dark mode ability")   // v56 12/25: % of the checks done on time at the top (Scott via Desktop: "top of scott hub at x percent of our check are completed on time")   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
 async function checkUpdate() {
   try {
     const r = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
@@ -1801,7 +1828,7 @@ async function checkUpdate() {
 }
 // v52: the same bar as in the Hubs (words, look, the very top of the screen, the page moves down by as much).
 let UPD_NEW = false;
-const WHATS_NEW = "The green Update bar now shows the Marvel Corp update shield.";   // shown once after an update
+const WHATS_NEW = "Ads now shows how many went out today on each site, with that site's daily limit.";   // shown once after an update
 // v58 (Scott 12/26: "this is for any app when we update app"): his animated Marvel Corp update shield on Update ready and Updating; the still
 // picture when the phone asks for less motion. Pictures: img/ (originals: C:/MarvelApps/docs/app_standard/assets). Weak signal keeps its own sign.
 const UPD_BADGE = `<picture class="upd-badge" aria-hidden="true"><source srcset="img/marvel_update_still.webp" media="(prefers-reduced-motion: reduce)"><img src="img/marvel_update.webp" alt="" width="40" height="40" decoding="async"></picture>`;
@@ -2138,8 +2165,10 @@ function tileList() {
   const adRows = [].concat(...arr((d.ads || {}).sections).filter(s => /^ADS/i.test(s.title)).map(s => arr(s.rows))), adBad = adRows.filter(r => r.state === "FAILED").length;
   add("ads", "📣", "Ads", adRows.length ? (adRows.length - adBad) + "/" + adRows.length : "-", "ran", adRows.length ? adBad ? adBad + " FAILED" : "ALL RAN" : "", adBad ? "neg" : "pos", "yesterday's posting");
   T[T.length - 1].iss = adBad > 0;     // v46: failed posts open What's wrong first (the Ads posted tile below never does)
-  const adT = obj(obj(m.ad_counts).total);    // v25
-  if (obj(m.ad_counts).total) add("ads", "📊", "Ads posted", String(adT.today || 0), "today", adCountOld() ? "OLD" : "", adCountOld() ? "old" : "", (adT.week || 0) + " this week · " + (adT.month || 0) + " this month");
+  const adT = obj(obj(m.ad_counts).total), adS = adSitesToday();    // v25; v59: today = every site's posts, not just Metricool's
+  const adHas = !!obj(m.ad_counts).total, adOld = adHas && adCountOld();     // no Metricool list: no week / month, no OLD for it
+  if (adHas || adS) add("ads", "📊", "Ads posted", String(adS ? adS.n : adT.today || 0), "today", adOld ? "OLD" : "", adOld ? "old" : "",
+    [adS ? "on " + adS.sites + " site" + (adS.sites === 1 ? "" : "s") : "", adHas ? (adT.week || 0) + " this week · " + (adT.month || 0) + " this month" : ""].filter(Boolean).join(" · "));
   const bz = d.business || {}, fn = bz.funnel || {}, dc = obj(obj(bz.followers).discord).count, bk = arr(bz.books)[0];
   const sl = salesSince(salesOf("Winible").concat(salesOf("Whop")), 2);      // v31: real sale emails only (not Whop's announcements)
   add("business", "📈", "Business", String(fn.whop_active ?? "-"), "Whop", sl ? sl + " NEW SALE" + (sl > 1 ? "S" : "") : "", sl ? "pos" : "",
