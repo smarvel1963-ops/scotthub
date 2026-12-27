@@ -951,7 +951,7 @@ function shAppPage(a) {
     ${sec("What it does")}<ul class="shfeat">${a.features.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
 }
 // v38 DAILY CHECKS - Desktop owns the colours (daily_checks in the desktop part); this only draws them.
-const DC_OPEN = { inboxes: "email", important: "email", posts: "ads", testing: "projects", money: "money", digital_products: "products" };   // v55: digital_products
+const DC_OPEN = { inboxes: "email", important: "email", posts: "ads", testing: "projects", money: "money", digital_products: "products", grants: "grants" };   // v55: digital_products; v60: grants
 const DC_STATES = ["GREEN", "AMBER", "RED", "GREY"];
 const DC_FIRST = "complaints";   // v56 Customer complaints first, the whole row (Scott 12/25: "customer cpmplaints highest priority" -> "Yes, add the box")
 const DC_WORD = { GREEN: "done", AMBER: "gap", RED: "NOT DONE", GREY: "not due" };
@@ -1055,6 +1055,39 @@ const DP_ORDER = ["WAITING FOR DESIGN", "DESIGN IN", "MAKING", "READY FOR OK", "
 const dpN = v => v == null || v === "" ? "--" : String(v);
 const dpM = v => v == null || v === "" ? "--" : money(v);
 const dpWord = s => String(s || "").toLowerCase();
+// v60 GRANTS (Scott 12/27, relayed by Desktop: "we also need to contantly search grants update hub and submit for our company").
+// Desktop's grants_build.compact() -> dk().grants: searched daily (10:30), what needs him, each grant's deadline. See only:
+// applying stays his yes + his own click. A number Desktop doesn't have shows "--", never 0.
+const GR_SOON = 14;
+const grSoon = g => Number.isInteger(g.days_left) && g.days_left >= 0 && g.days_left <= GR_SOON;
+const grUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || "")) ? String(u) : "";
+function grSheet() {
+  const G = dk().grants;
+  if (!G || typeof G !== "object") return `<p class="note">No grants from Desktop yet. They show after its next snapshot.</p>`;
+  const c = obj(G.counts), L = arr(G.grants), need = arr(G.needs_you), gaps = arr(G.gaps);
+  let h = "";
+  if (need.length) { h += sec("Needs you"); h += need.map(x => row(String(x), "", "", "old")).join(""); }
+  h += sec("Daily search");
+  h += row("Last search", G.searched_today ? "today" : isYmd(G.last_search) ? dayName(G.last_search) : "never",
+           G.searched_today ? "" : G.search_due ? "today's search isn't done yet" : "", G.searched_today ? "pos" : G.search_due ? "old" : "");
+  h += sec("Where they stand");
+  h += row("Open to apply", dpN(c.open)) + row("Watching", dpN(c.watch)) + row("Sent in", dpN(c.submitted));
+  h += row("Won", dpN(c.won), G.won_amount == null || G.won_amount === "" ? "" : "worth " + (typeof G.won_amount === "number" ? money(G.won_amount) : String(G.won_amount)),
+           Number(c.won) > 0 ? "pos" : "");
+  if (Number(c.missed) > 0) h += row("Missed", dpN(c.missed), "closed before we applied", "neg");
+  if (gaps.length) { h += sec("Still needed to apply"); h += gaps.map(x => row(String(x), "", "")).join(""); }
+  h += sec("Grants · closing soonest first");
+  const order = g => Number.isInteger(g.days_left) ? g.days_left : 99999;
+  h += L.slice().sort((a, b) => order(a) - order(b)).map(g => {
+    const due = Number.isInteger(g.days_left) ? (g.days_left < 0 ? "closed" : g.days_left === 0 ? "closes today" : "closes in " + g.days_left + " day" + (g.days_left === 1 ? "" : "s") + (isYmd(g.deadline) ? " (" + dayName(g.deadline) + ")" : "")) : "rolling, no deadline";
+    const sub = [dpWord(g.status), due, g.fit ? "fit: " + dpWord(g.fit) : "", g.business, g.amount ? String(g.amount).slice(0, 110) : "", g.costs_money ? "costs money to apply" : ""].filter(Boolean).join(" · ");
+    const u = grUrl(g.url), soon = grSoon(g);
+    return `<div class="row"><div class="l">${soon ? "⏰ " : ""}${esc(g.name || g.id || "(no name)")}<small>${esc(sub)}</small></div>` +
+      `<div class="r ${soon ? "neg" : ""}">${u ? `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">Open ↗</a>` : ""}</div></div>`;
+  }).join("") || `<p class="note">No grants on the list yet.</p>`;
+  h += `<p class="note">⏰ = closes within ${GR_SOON} days. Claude searches every morning and fills in what it can. Nothing is sent in until you say yes and click submit yourself.</p>`;
+  return h;
+}
 function dpSheet() {
   const d = dk().digital_products;
   if (!d || typeof d !== "object") return `<p class="note">No digital products from Desktop yet. They show after its next snapshot.</p>`;
@@ -1253,6 +1286,7 @@ const SHEETS = {
     return h;
   }],
   products: ["🖨️ Digital products", dpSheet],          // v55 (needs Desktop data)
+  grants: ["💰 Grants", grSheet],                       // v60 (needs Desktop data)
   cmmg: ["🏢 CMMG", () => {
     const b = mh().bets || {}, po = b.posted || {}, c = dk().cmmg || {};
     const rec = w => w ? `${w.wins}-${w.losses}${w.pushes ? "-" + w.pushes + "P" : ""} · ${Number(w.win_rate).toFixed(1)}%` : "-";
@@ -1818,7 +1852,7 @@ function render() {
 // ── v21 UPDATE READY ──
 // The worker fetches new files when the app is OPENED, but a phone resumes an app left open on its old code. version.json says
 // what's published; a mismatch shows the button at the top of the front screen, in both looks.
-const VERSION = "59";   // v59 12/27: Ads posted today, per site, with each site's daily cap (Scott 12/27: "scott hub should show total ads perday per site completed")   // v58 12/26: the Marvel Corp update shield on the Update bar (Scott 12/26: "this is for any app when we update app")   // v57 12/26: Bright or dark on the Weather sheet (Scott 12/25 "All apps must have light and dark mode ability")   // v56 12/25: % of the checks done on time at the top (Scott via Desktop: "top of scott hub at x percent of our check are completed on time")   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
+const VERSION = "60";   // v60 12/27: Grants page, tile and button from Desktop's daily grant search (Scott 12/27: "we also need to contantly search grants update hub and submit for our company")   // v59 12/27: Ads posted today, per site, with each site's daily cap (Scott 12/27: "scott hub should show total ads perday per site completed")   // v58 12/26: the Marvel Corp update shield on the Update bar (Scott 12/26: "this is for any app when we update app")   // v57 12/26: Bright or dark on the Weather sheet (Scott 12/25 "All apps must have light and dark mode ability")   // v56 12/25: % of the checks done on time at the top (Scott via Desktop: "top of scott hub at x percent of our check are completed on time")   // v55 12/22: Legacy, Tool, Savings, Emergency and Repair Hub (apps #16-20) under Apps and on the list of our apps to send, + the 🖨️ Digital products page (Scott via Desktop: "add trackers to scott hub")   // v54 12/22: Grant Hub (app #15) under Apps and on the list of our apps to send; v53 12/21: Senior Hub (app #14) under Apps and on the list of our apps to send; v52 12/16: the green Update button at the very top, What's New once, version + Check for updates at the bottom, Collection Hub / CMMG / Photo Hub under Apps   // v51 12/13: the Marvel Bar at the top, hints as you type (marvelbar.js + scottbar.js; Scott "it gave me hints i like that all our aps should do that")   // v50 12/13: App report - every app on one page (Scott: "i also would like scott hub to continue to evolve like the following")   // v49 11/28: my items on every site + sold, under UseMart item views (Scott to the UseMart session: "also total items on all site will need to be on scott hub")   // v48 left this at 47   // v46 11/25: a tile with a problem opens What's wrong first - one row per problem, tap one to go fix or see it (Scott "you should be able to click that and go to where you can fix or see issue")   // v45 11/24 (was "45"): v45 11/24: a mic at the right end of every typing box (/dayhub/voicefill.js; Scott "all aps must have microphone to right on any box") + "Send an app to someone" under the Apps list, Whop links (/dayhub/appsend.js; Scott "forward app install to anyone but sending them to app on whop")   // v44 11/24: UseMart item views at the top (that commit also fixed v43, which left this at 42)   // v42 11/22: Sites & services boxes by group + importance, and top graphs (sites up, page speed, visitors by site) (Scott via Desktop: "Yes, build it i want a few more graphs at top and the square devided by improtance nd group they blong in")   // v41 11/21: traffic graph at the top + Traffic sheet (Scott "like that lil graph to be at top", "by place")   // v40 11/21: "This week" scoreboard band - one number per team (Scott "yes sir lets take what makes sense")   // v39 11/20: eBay + other sites' sales, offers and buyer questions on Email (Scott "let me know on questions and sales")   // v38 11/20: Daily checks panel (Scott via Desktop: "Yes, build it")   // v37 11/20: eBay tile + sheet (Scott "also an ebay info box to my scott hub")   // v36 11/20: Family Hub $25/yr after 30 free days (Scott "Yes, fix all 3")   // v35 11/18: Job Hub $4.99/mo after 30 free days (Scott "4.99 month")   // v34 11/17: Job Hub in the Apps square (Scott via Desktop: "Yes, add it")
 async function checkUpdate() {
   try {
     const r = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
@@ -1829,7 +1863,7 @@ async function checkUpdate() {
 }
 // v52: the same bar as in the Hubs (words, look, the very top of the screen, the page moves down by as much).
 let UPD_NEW = false;
-const WHATS_NEW = "Ads now shows how many went out today on each site, with that site's daily limit.";   // shown once after an update
+const WHATS_NEW = "New Grants page: the grants Claude finds every day, what closes soon and what needs you.";   // shown once after an update
 // v58 (Scott 12/26: "this is for any app when we update app"): his animated Marvel Corp update shield on Update ready and Updating; the still
 // picture when the phone asks for less motion. Pictures: img/ (originals: C:/MarvelApps/docs/app_standard/assets). Weak signal keeps its own sign.
 const UPD_BADGE = `<picture class="upd-badge" aria-hidden="true"><source srcset="img/marvel_update_still.webp" media="(prefers-reduced-motion: reduce)"><img src="img/marvel_update.webp" alt="" width="40" height="40" decoding="async"></picture>`;
@@ -2178,6 +2212,12 @@ function tileList() {
     if (dp && typeof dp === "object") { const t = obj(dp.totals), c = obj(dp.counts), nu = arr(dp.needs_you).length;
       add("products", "🖨️", "Products", t.month_sales == null ? "--" : String(t.month_sales), "sold this month", nu ? "NEEDS YOU" : Number(c.SELLING) ? "SELLING" : "", nu ? "old" : Number(c.SELLING) ? "pos" : "",
           arr(dp.products).length + " products · " + (Number(c.SELLING) || 0) + " selling · " + (Number(c.MAKING) || 0) + " being made"); } }
+  { const G = d.grants;                 // v60: grants - only once Desktop sends them
+    if (G && typeof G === "object") { const c = obj(G.counts), nu = arr(G.needs_you).length, soon = arr(G.grants).filter(grSoon).length,
+      due = !G.searched_today && G.search_due;
+      add("grants", "💰", "Grants", c.open == null ? "--" : String(c.open), "open", nu ? "NEEDS YOU" : soon ? soon + " CLOSING" : due ? "SEARCH DUE" : G.searched_today ? "SEARCHED" : "",
+          nu || soon || due ? "old" : G.searched_today ? "pos" : "",
+          dpN(c.watch) + " watching · " + dpN(c.submitted) + " sent in · " + dpN(c.won) + " won"); } }
   { const W = salesOf("Winible"), n2 = salesSince(W, 2), last = W.map(r => r.date).filter(isYmd).sort().pop();      // v31
     add("winible", "🎟️", "Winible", String(salesSince(W, 30)), "new in 30 days", n2 ? n2 + " NEW" : "", n2 ? "pos" : "", last ? "last sale " + dayName(last) : "no sales yet"); }
   { const P = salesOf("Whop"), n2 = salesSince(P, 2), rev = obj(obj(d.cmmg).bank).whop_revenue;      // v31
