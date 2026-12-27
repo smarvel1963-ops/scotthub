@@ -47,9 +47,9 @@ except Exception:
 ymd = lambda d: d.strftime("%Y-%m-%d")
 SITES = {"day": ymd(today), "missing": ["UseMart daily posts"], "rows": [
     {"site": "marvel8084_ig", "name": "Instagram @marvel8084", "posted": 2, "cap": None,
-     "from": [{"src": "Metricool", "posted": 1}, {"src": "CMMG server poster", "posted": 1, "cap": 2}]},
+     "from": [{"src": "Metricool", "posted": 1}, {"src": "CMMG server poster", "posted": 1, "cap": 2, "kinds": {"reel": 1}}]},
     {"site": "pinterest", "name": "Pinterest", "posted": 1, "cap": None, "from": [{"src": "Metricool", "posted": 1, "failed": 1}]},
-    {"site": "usemart_fb", "name": "UseMart Facebook", "posted": 4, "cap": 4, "from": [{"src": "CMMG server poster", "posted": 4, "cap": 4}]},
+    {"site": "usemart_fb", "name": "UseMart Facebook", "posted": 4, "cap": 4, "from": [{"src": "CMMG server poster", "posted": 4, "cap": 4, "kinds": {"product": 2, "reel": 1, "other": 1}}]},
     {"site": "x_corp", "name": "X @scottmarve26079", "posted": 2, "cap": 3, "from": [{"src": "CMMG server poster", "posted": 2, "cap": 3, "old": True}]}]}
 AC = {"total": {"today": 3, "week": 19, "month": 35}, "by_business": {"usemart": {"today": 2, "week": 9, "month": 20}},
       "ahead": 5, "bad_rows": 0, "read": ymd(today), "numbers_read": "2026-10-28"}
@@ -110,9 +110,10 @@ with sync_playwright() as p:
     check("the sheet opens with Posted today, by site", "posted today, by site" in sl and -1 < sl.find("posted today, by site") < sl.find("ads posted ·"), sh[:120].replace("\n", " | "))
     check("X shows 2 / 3", "2 / 3" in sh)
     check("a full site shows 4 / 4", "4 / 4" in sh)
-    check("no cap when one source has none (never 2 / 2 for Instagram)", "Metricool 1 · CMMG server poster 1 of 2" in sh, sh.replace("\n", " | ")[:400])
+    check("no cap when one source has none (never 2 / 2 for Instagram)", "Metricool 1 · CMMG server poster 1 of 2 (1 reel)" in sh, sh.replace("\n", " | ")[:400])
     check("the failed post is shown", "1 failed" in sh)
-    check("an old count says so", "not updated in 6 hours" in sh)
+    check("an old count says so", "not updated lately" in sh)
+    check("what kind went out: 2 products, 1 reel, 1 other", "(2 products, 1 reel, 1 other)" in sh)
     check("posters not counted yet are named", "Not counted yet today: UseMart daily posts." in sh)
     full = pg.evaluate("() => [...document.querySelectorAll('#sheet .row')].filter(r => r.textContent.includes('UseMart Facebook')).map(r => r.querySelector('.r').className).join()")
     check("a full site is green", "pos" in full, full)

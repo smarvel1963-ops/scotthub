@@ -364,8 +364,9 @@ function adSitesHtml() {
   let h = sec("Posted today, by site" + (live ? "" : " · " + dayName(S.day) + " · OLD"));
   h += arr(S.rows).map(r => {
     const F = arr(r.from), cap = Number.isInteger(r.cap) ? r.cap : null, n = Number(r.posted) || 0, bad = F.some(f => f.failed);
+    const kinds = k => Object.entries(obj(k)).filter(([, v]) => Number(v) > 0).map(([w, v]) => v + " " + w + (w !== "other" && v > 1 ? "s" : "")).join(", ");
     const sub = F.map(f => (f.src || "?") + " " + (Number(f.posted) || 0) + (Number.isInteger(f.cap) ? " of " + f.cap : "") +
-                (f.failed ? " · " + f.failed + " failed" : "") + (f.old ? " · not updated in 6 hours" : "")).join(" · ");
+                (kinds(f.kinds) ? " (" + kinds(f.kinds) + ")" : "") + (f.failed ? " · " + f.failed + " failed" : "") + (f.old ? " · not updated lately" : "")).join(" · ");
     return row(r.name || r.site || "?", n + (cap != null ? " / " + cap : ""), sub, bad ? "neg" : cap != null && n >= cap ? "pos" : "");
   }).join("") || `<p class="note">Nothing posted yet today.</p>`;
   if (arr(S.missing).length) h += `<p class="note">Not counted yet today: ${esc(arr(S.missing).join(", "))}.</p>`;
